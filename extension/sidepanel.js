@@ -1,54 +1,79 @@
-import {EDITORS,MAX_FILE_BYTES,preflight} from './core.js';
-const $=id=>document.getElementById(id);
-let state={tasks:[]},editing=null;
-const names={draft:'草稿',ready:'已确认',handed_off:'人工交接中',submission_unknown:'提交状态未知',published_recorded:'用户记录已发布（未远端核验）'};
-function message(value){$('message').textContent=value;}
-async function send(command){const result=await chrome.runtime.sendMessage(command);if(!result?.ok)throw new Error(result?.error??'后台无响应');state=result.state;render();return state;}
-function safe(fn){return async()=>{try{await fn();}catch(e){message(e.message);}};}
-function el(tag,text,parent){const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(parent)parent.append(node);return node;}
-function button(parent,label,action){const b=el('button',label,parent);b.type='button';b.addEventListener('click',safe(action));return b;}
-function reset(){editing=null;$('task-form').reset();$('save').textContent='保存为草稿';}
+import {EDITORS,preflight,exportBackup,diagnostic} from './core.js';
+const $=id=>document.getElementById(id),origin='https://creator.xiaohongshu.com/*';
+let state={tasks:[],profiles:[],archives:[]},view='pending',editing=null,onboardTarget=null,busy=false;
+const cards=new Map(),ui=new Map();
+const names={draft:'待检查',ready:'待用户确认',handed_off:'已交接，尚待发布核对',submission_unknown:'结果未知，禁止重试',published_recorded:'用户记录已发布（未远端核验）'};
+function el(tag,text,parent){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(parent)parent.append(n);return n;}
+function message(text){$('message').textContent=text;}
+function problem(e){const p=e.problem;return p?`发生什么：${p.what}（${p.stage}）。有没有可能写入：${p.possibleWrite?'可能已写入，禁止重试':'尚未开始写入'}。现在能做什么：${p.next}。`:`发生什么：${e.message}。有没有可能写入：未获得后台确认，请保留现场。现在能做什么：重新只读检查，不要重复上传。`;}
+async function request(m){const r=await chrome.runtime.sendMessage(m);if(!r?.ok){const e=new Error(r?.error??'后台无响应');e.problem=r?.problem;throw e;}state=r.state;return r;}
+function safe(fn,target){return async()=>{try{await fn();}catch(e){(target??$('message')).textContent=problem(e);}};}
+function button(p,label,fn){const b=el('button',label,p);b.type='button';b.addEventListener('click',safe(async()=>{if(b.disabled)return;const focused=document.activeElement===b,taskId=b.closest('article')?.dataset.id;b.disabled=true;try{await fn();}finally{b.disabled=false;const current=cards.get(taskId);if(focused&&current&&(document.activeElement===document.body||current.contains(document.activeElement)))(current.querySelector('[data-primary]')??(b.isConnected?b:current.querySelector('[role="status"]'))).focus();}}));return b;}
+async function send(m){const r=await request(m);render();return r;}
+function show(v){view=v;for(const id of ['new','pending','history','settings'])$(id).hidden=id!==v;$('tasks').hidden=!['pending','history'].includes(v);render();}
+function updateProfiles(){const select=$('profile'),old=select.value;const signature=JSON.stringify(state.profiles);if(select.dataset.signature!==signature){select.replaceChildren();for(const p of state.profiles){const o=el('option',`${p.alias} · ${p.evidence==='visible_platform_stable_id'?'页面 ID':'个人确认'}`,select);o.value=p.id;}select.value=[...select.options].some(o=>o.value===old)?old:select.options[0]?.value??'';select.dataset.signature=signature;}}
 function render(){
- $('tasks').replaceChildren();
- for(const t of state.tasks){
-  const card=el('article',undefined,$('tasks'));card.dataset.id=t.id;
-  el('h2',`${t.platform} · ${t.account} · v${t.revision}`,card);el('strong',names[t.status],card);
-  el('h3',t.title||'（无标题）',card);el('pre',t.body,card);
-  const issues=preflight(t);el('p',issues.length?`预检：${issues.join('；')}`:'本地预检通过；不等同平台审核或账号校验。',card);
-  button(card,'复制正文',async()=>{await navigator.clipboard.writeText(t.body);message('已复制正文，请人工粘贴。未提交。');});
-  if(t.title)button(card,'复制标题',async()=>{await navigator.clipboard.writeText(t.title);message('已复制标题。');});
-  if(['draft','ready'].includes(t.status)){
-   button(card,'编辑',()=>{editing=t.id;for(const k of ['platform','account','title','body'])$(k).value=t[k];$('save').textContent='保存改稿（确认将失效）';$('body').focus();});
-   const review=el('label',undefined,card);const checkbox=el('input',undefined,review);checkbox.type='checkbox';
-   review.append(document.createTextNode(`我已核对 ${t.platform} / ${t.account} / v${t.revision} 的完整文案与发布权利`));
-   button(card,'确认此版本',async()=>{await send({type:'confirm',id:t.id,platform:t.platform,account:t.account,revision:t.revision,reviewed:checkbox.checked});message('当前版本已确认。');});
-  }
-  if(t.status==='ready')button(card,'开始人工交接',async()=>{await send({type:'handoff',id:t.id,platform:t.platform,account:t.account,revision:t.revision});message('已锁定该平台账号。请自行打开编辑器，粘贴并提交；不确定结果时标记未知。');});
-  if(t.status==='handed_off'||t.status==='submission_unknown'){
-   button(card,'打开平台入口（不填稿）',async()=>{await chrome.tabs.create({url:EDITORS[t.platform],active:true});message('已打开固定平台入口，请人工登录并核对账号。');});
-   if(t.status==='handed_off')button(card,'标记提交状态未知',()=>send({type:'unknown',id:t.id}));
-   const receipt=el('details',undefined,card);el('summary','人工记录发布回执',receipt);
-   el('p','须在远端自行核对正文和账号。X/微博/Substack 校验 URL 账号；小红书/公众号 URL 不含账号，仅能记录你的人工声明。全部未远端核验。',receipt);
-   const url=el('input',undefined,receipt);url.placeholder='完整 HTTPS 作品 URL';url.type='url';url.maxLength=2048;
-   const account=el('input',undefined,receipt);account.placeholder=`重复输入账号 ${t.account}`;account.maxLength=80;
-   const label=el('label',undefined,receipt),attest=el('input',undefined,label);attest.type='checkbox';label.append(document.createTextNode('我已在远端人工核对发布账号与完整正文；这是人工记录，不是远端验证'));
-   button(receipt,'保存人工回执',async()=>{await send({type:'receipt',id:t.id,url:url.value,account:account.value,attested:attest.checked});message('回执已保存：用户记录，未远端核验。');});
-   const reconcile=el('details',undefined,card);el('summary','对账解锁（确认未发布）',reconcile);
-   const acct=el('input',undefined,reconcile);acct.placeholder='重复输入账号';acct.maxLength=80;
-   const statement=el('input',undefined,reconcile);statement.placeholder='我已在目标账号核查，确认此稿未发布';statement.maxLength=80;
-   const note=el('textarea',undefined,reconcile);note.placeholder='具体核查位置和依据，至少 10 字，勿填写密码';note.maxLength=500;
-   const notLabel=el('label',undefined,reconcile),not=el('input',undefined,notLabel);not.type='checkbox';notLabel.append(document.createTextNode('确认未发布；若仍不确定，不得解锁重发'));
-   button(reconcile,'记录对账并退回草稿',()=>send({type:'reconcile',id:t.id,account:acct.value,statement:statement.value,note:note.value,notPublished:not.checked}));
-  }
-  if(t.receipt){el('p',`用户记录，未远端核验：${t.receipt.url}`,card);}
-  const logs=el('details',undefined,card);el('summary','本地操作日志',logs);for(const entry of t.log)el('p',`${entry.at} ${entry.event}`,logs);
+ updateProfiles();$('capacity').textContent=`待办 ${state.tasks.length}/100 · 归档 ${state.archives.length}/500 · ${state.testPaused?'测试已暂停':'测试可开始'}`;
+ $('profiles').replaceChildren();for(const p of state.profiles){const row=el('p',`${p.alias} / ${p.nickname} · ${p.evidence==='visible_platform_stable_id'?'页面稳定 ID':'本人确认，并非平台认证；同名账号可能无法区分'}`,$('profiles'));button(row,'重新确认此账号',()=>connect(p.id));}
+ const tasks=view==='history'?[...state.tasks.filter(t=>t.status==='published_recorded'),...state.archives]:state.tasks.filter(t=>t.status!=='published_recorded'&&(!$('filter').value||t.platform===$('filter').value));
+ const desired=new Set(tasks.map(t=>t.id));for(const [id,node] of cards)if(!desired.has(id)){node.remove();cards.delete(id);}
+ if(!tasks.length){if(!$('tasks').querySelector('.empty'))el('p','暂无任务。先在设置确认账号，再新建稿件。',$('tasks')).className='empty';}else $('tasks').querySelector('.empty')?.remove();
+ for(const t of tasks){const signature=JSON.stringify([t,state.profiles.find(p=>p.id===t.accountProfileId)]);let card=cards.get(t.id);if(card?.dataset.signature===signature)continue;
+  // Unrelated storage updates leave file inputs, selection, focus and feedback intact.
+  // File nodes are retained; unrelated task signatures never rerender.
+  const focused=card?.contains(document.activeElement)?document.activeElement:null;
+  const focusLabel=focused?.getAttribute('aria-label'),focusText=focused?.textContent;
+  const next=buildCard(t);next.dataset.signature=signature;if(card)card.replaceWith(next);else $('tasks').append(next);cards.set(t.id,next);
+  if(focused){const same=[...next.querySelectorAll('button,input,textarea')].find(n=>focusLabel?n.getAttribute('aria-label')===focusLabel:n.textContent===focusText);(same??next.querySelector('[data-primary]')??next.querySelector('[role="status"]')).focus();}
  }
- if(!state.tasks.length)el('p','暂无任务。新建草稿或导入合成示例。',$('tasks'));
 }
-$('task-form').addEventListener('submit',async event=>{event.preventDefault();try{const task={};for(const k of ['platform','account','title','body'])task[k]=$(k).value;await send(editing?{type:'edit',id:editing,task}:{type:'import',tasks:[task]});reset();message('已保存；重复稿件不会新增。');}catch(e){message(e.message);}});
-$('cancel').addEventListener('click',reset);
-$('import').addEventListener('change',async()=>{try{const file=$('import').files[0];if(!file)return;if(file.size>MAX_FILE_BYTES)throw new Error('文件超过 500 KB');await send({type:'import',tasks:JSON.parse(await file.text())});message('导入完成，重复稿件已跳过。');}catch(e){message(e.message);}finally{$('import').value='';}});
-$('refresh').addEventListener('click',safe(()=>send({type:'list'})));
-$('export').addEventListener('click',safe(async()=>{await send({type:'list'});const u=URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:'application/json'}));const a=el('a');a.href=u;a.download='social-publish-local-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);}));
-chrome.storage.onChanged.addListener((changes,area)=>{if(area==='local'&&changes.queue){state=changes.queue.newValue??{tasks:[]};render();}});
-safe(()=>send({type:'list'}))();
+function buildCard(t){
+ const card=el('article');card.dataset.id=t.id;const local=ui.get(t.id)??{};ui.set(t.id,local);const p=state.profiles.find(p=>p.id===t.accountProfileId);
+ const profileSignature=JSON.stringify(p);if(local.profileSignature!==profileSignature){local.target=null;local.preview=null;local.profileSignature=profileSignature;}
+ el('h2',`${t.platform} · ${p?.alias??t.account}${t.testMode?' · 测试任务':''}`,card);el('strong',names[t.status],card);el('h3',t.title||'无标题',card);el('pre',t.body,card);
+ const feedback=el('p',local.feedback??'',card);feedback.setAttribute('role','status');feedback.tabIndex=-1;const act=fn=>async()=>{const ownsFocus=card.contains(document.activeElement);try{await fn();}catch(e){local.feedback=problem(e);feedback.textContent=local.feedback;const current=cards.get(t.id)?.querySelector('[role="status"]');if(current)current.textContent=local.feedback;}finally{const current=cards.get(t.id);if(ownsFocus&&current&&(document.activeElement===document.body||current.contains(document.activeElement)))(current.querySelector('[data-primary]')??current.querySelector('[role="status"]')).focus();}};
+ const issues=preflight(t);el('p',issues.length?issues.join('；'):'本地预算通过，不代表平台审核通过。',card);
+ button(card,'复制正文',act(async()=>{await navigator.clipboard.writeText(t.body);message('已复制正文，尚未提交。');}));if(t.title)button(card,'复制标题',()=>navigator.clipboard.writeText(t.title));
+ const observation=t.xhs?.platformObservation;
+ el('p',`执行：${t.xhs?.attempt?.stage??'未开始'} · 平台：${observation?.note?.status??(t.receipt?'已发布（人工声明）':'未知')}`,card);
+ el('p',`证据：${t.xhs?.formObservation?'表单全文与单图已回读；不是发布成功':'表单未核验'}；${observation?.note?'管理页 ID 与状态已观察':'无管理页观察'}；作品全文核对：待完成；公开可见：未检查`,card);
+ if(observation?.note)el('p',`笔记 ID：${observation.note.id}`,card);
+ if(['draft','ready'].includes(t.status)){
+  button(card,'编辑稿件',()=>{editing=t.id;for(const key of ['platform','account','title','body'])$(key).value=t[key];$('profile').value=t.accountProfileId??'';platform();show('new');$('body').focus();});
+  if(t.platform==='xhs'){
+   if(!p){el('p','旧稿未绑定常用账号：请在设置确认账号后编辑稿件选择账号。旧字符串不会当作平台 ID。',card);}
+   else {
+    el('p',`目标昵称：${p.nickname}。${p.evidence==='user_attested_personal_binding'?'个人确认，不能区分所有同名账号；无稳定 ID 时本插件保守锁定整个平台，只能串行处理。':''}`,card);
+    const file=local.fileNode??el('input');local.fileNode=file;card.append(file);file.type='file';file.accept='image/png,image/jpeg';file.setAttribute('aria-label','小红书单图');
+    const preview=local.previewNode??el('div');local.previewNode=preview;card.append(preview);preview.replaceChildren();if(local.image){const img=el('img',undefined,preview);img.src=local.image.preview;img.alt='所选封面';el('p',`${local.image.width} × ${local.image.height}`,preview);}else el('p','图片不永久保存；重启后请重新选择。',preview);
+    file.onchange=safe(async()=>{local.image=null;local.target=null;local.confirmNode?.replaceChildren();preview.replaceChildren();const f=file.files[0];if(!f)return;local.image=await readImage(f);const img=el('img',undefined,preview);img.src=local.image.preview;img.alt='所选封面';el('p',`${local.image.width} × ${local.image.height} · ${f.size} 字节`,preview);await send({type:'media',id:t.id,revision:t.revision,digest:local.image.digest,width:local.image.width,height:local.image.height,mime:local.image.type});});
+    const targets=el('div',undefined,card),confirm=el('div',undefined,card);local.confirmNode=confirm;
+    button(card,'检查并预览',act(async()=>{if(!local.image)throw Error('请先选择有效图片');const r=await request({type:'xhs_tabs'});targets.replaceChildren();confirm.replaceChildren();const eligible=r.tabs.filter(x=>x.eligible);const choose=async tab=>{const prepared=await request({type:'xhs_prepare',id:t.id,revision:t.revision,tabId:tab.id,url:tab.url});const authorization=structuredClone(prepared.preview);local.preview=authorization;local.target=tab;confirm.replaceChildren();el('h3',`将填入：小红书 / ${p.nickname}`,confirm);el('p',t.title,confirm);el('pre',t.body,confirm);const img=el('img',undefined,confirm);img.src=local.image.preview;img.alt='确认图片';el('p','只填入，不发布。请完整核对账号、标题、正文与图片。',confirm);button(confirm,'确认并填入（只填入，不发布）',act(async()=>{if(busy)return;busy=true;feedback.textContent='上传 → 填文案 → 全文与单图回读；请勿重复操作';try{const r=await request({type:'xhs_guided_fill',id:t.id,revision:t.revision,tabId:tab.id,url:tab.url,reviewed:true,preview:authorization,image:{type:local.image.type,data:local.image.data}});local.feedback='已填入创作中心，尚未发布。请到平台检查并手动发布。';state=r.state;}finally{busy=false;render();}}));};if(eligible.length===1)await choose(eligible[0]);else if(!eligible.length)throw Error('没有唯一合格空白页，请新建普通图文页；不会覆盖旧稿');else{el('p','多个空白页，请明确选择：',targets);for(const tab of eligible)button(targets,`${tab.observation.identity.nickname} · 空白图文 · ${new URL(tab.url).pathname}${new URL(tab.url).search}`,()=>choose(tab));}}));
+   }
+  }else button(card,'确认并开始人工交接',act(async()=>{await request({type:'confirm',id:t.id,platform:t.platform,account:t.account,revision:t.revision,reviewed:true});await send({type:'handoff',id:t.id,platform:t.platform,account:t.account,revision:t.revision});}));
+ }
+ if(['handed_off','submission_unknown'].includes(t.status)){
+  const open=button(card,t.platform==='xhs'?(t.status==='submission_unknown'?'查看原现场（只读核对）':'前往创作中心发布'):'打开平台入口（人工操作）',act(()=>t.platform==='xhs'?send({type:'xhs_open_bound',id:t.id}):chrome.tabs.create({url:EDITORS[t.platform],active:true})));open.dataset.primary='true';
+  if(t.platform==='xhs'&&t.xhs)button(card,'我已操作，检查结果（只读一次）',act(async()=>{const r=await request({type:'xhs_tabs'});const candidates=r.tabs.filter(x=>x.observation?.page==='manager');if(candidates.length!==1)throw Error('请只保留一个目标账号笔记管理页后再次只读核验；暂未确认提交结果，不可重发');await send({type:'xhs_readback',id:t.id,revision:t.revision,tabId:candidates[0].id,url:candidates[0].url});}));
+  if(t.status==='handed_off')button(card,'标记提交状态未知',()=>send({type:'unknown',id:t.id}));
+  const receiptDetails=local.receiptNode;if(receiptDetails)card.append(receiptDetails);else {const d=el('details',undefined,card);local.receiptNode=d;el('summary','人工记录发布回执',d);el('p','须本人在远端核对账号与完整正文；这是人工记录，不是平台验证。',d);const url=el('input',undefined,d);url.type='url';url.placeholder='完整 HTTPS 作品 URL';url.setAttribute('aria-label','回执链接');const label=el('label',undefined,d),att=el('input',undefined,label);att.type='checkbox';label.append(document.createTextNode('我已人工核对远端账号与完整正文'));button(d,'保存人工回执',()=>send({type:'receipt',id:t.id,url:url.value,account:t.account,attested:att.checked}));}
+  if(!t.xhs?.attempt&&!t.restoreConflict){if(local.reconcileNode)card.append(local.reconcileNode);else {const d=el('details',undefined,card);local.reconcileNode=d;el('summary','未发布对账',d);const note=el('textarea',undefined,d);note.setAttribute('aria-label','具体核查依据');const label=el('label',undefined,d),att=el('input',undefined,label);att.type='checkbox';label.append(document.createTextNode('我已在目标账号核查，确认此稿未发布'));button(d,'保存对账并返回草稿',()=>send({type:'reconcile',id:t.id,account:t.account,statement:'我已在目标账号核查，确认此稿未发布',notPublished:att.checked,note:note.value}));}}
+ }
+ if(t.restoreConflict)el('p','备份安全冲突：保留双方账号、回执、执行与日志证据，已隔离为未知。请导出备份供人工审计；不能恢复草稿或覆盖回执。',card);
+ if(t.receipt)el('p',`人工记录，未远端核验：${t.receipt.url}`,card);
+ if(t.status==='published_recorded'&&!t.archivedAt)button(card,'归档',()=>send({type:'archive',id:t.id}));
+ const d=el('details',undefined,card);el('summary','详细诊断',d);el('p',`执行阶段 ${t.xhs?.attempt?.stage??'未开始'}；适配器：实验中；上传后未知禁止再次上传。`,d);return card;
+}
+async function readImage(f){if(!['image/png','image/jpeg'].includes(f.type)||!f.size||f.size>5*1024*1024)throw Error('请选择不超过 5 MiB 的 PNG/JPEG');const bytes=new Uint8Array(await f.arrayBuffer());const png=[137,80,78,71,13,10,26,10].every((v,i)=>bytes[i]===v),jpg=bytes[0]===255&&bytes[1]===216&&bytes[2]===255;if(!(f.type==='image/png'?png:jpg))throw Error('图片真实 MIME 与文件签名不符');const bitmap=await createImageBitmap(f);const width=bitmap.width,height=bitmap.height;bitmap.close();if(!width||!height||width>20000||height>20000||width*height>40000000)throw Error('图片尺寸无效或超过 4000 万像素 / 单边 20000');let raw='';for(const b of bytes)raw+=String.fromCharCode(b);const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');const data=btoa(raw);return {type:f.type,data,digest,width,height,preview:`data:${f.type};base64,${data}`};}
+async function connect(profileId){if(!await chrome.permissions.contains({origins:[origin]})){const granted=await chrome.permissions.request({origins:[origin]});if(!granted){message('尚未允许访问创作中心；可继续人工复制。不会循环请求。');return;}}const r=await request({type:'xhs_tabs'});const area=$('onboarding');area.replaceChildren();const choose=tab=>{onboardTarget=tab;area.replaceChildren();el('p',`当前页面：${tab.observation.identity.nickname}。请确认这是要使用的账号。个人确认不是平台认证，同名账号可能无法区分。`,area);const alias=el('input',undefined,area);alias.placeholder='中文别名（可选）';const label=el('label',undefined,area),att=el('input',undefined,label);att.type='checkbox';label.append(document.createTextNode('我确认当前页面是我要使用的账号'));const advanced=el('details',undefined,area);el('summary','高级：严格平台 ID',advanced);const strictLabel=el('label',undefined,advanced),strict=el('input',undefined,strictLabel);strict.type='checkbox';strictLabel.append(document.createTextNode('要求页面可见稳定 ID，没有则停止，不自动降级'));button(area,'保存账号确认',async()=>{await send({type:'profile_connect',tabId:tab.id,url:tab.url,identity:tab.observation.identity,attested:att.checked,alias:alias.value||tab.observation.identity.nickname,strict:strict.checked,profileId});area.replaceChildren();message('账号已保存；每篇仍须检查并确认内容。');});};const eligible=r.tabs.filter(t=>t.eligible);if(eligible.length===1)choose(eligible[0]);else if(!eligible.length)el('p','请打开并登录创作中心，进入空白普通图文页，再连接。',area);else for(const tab of eligible)button(area,`${tab.observation.identity.nickname} · 空白图文 · ${new URL(tab.url).pathname}${new URL(tab.url).search}`,()=>choose(tab));}
+function platform(){const xhs=$('platform').value==='xhs';$('profile-label').hidden=!xhs;$('account-label').hidden=xhs;$('budget').textContent=`标题 ${$('title').value.length}${xhs?'/20':''} · 正文 ${$('body').value.length}${xhs?'/1000':''}`;}
+$('task-form').addEventListener('submit',event=>{event.preventDefault();safe(async()=>{const xhs=$('platform').value==='xhs',profileId=$('profile').value;if(xhs&&!profileId)throw Error('请先在设置连接账号');const task={platform:$('platform').value,account:xhs?profileId:$('account').value,title:$('title').value,body:$('body').value,...(xhs?{accountProfileId:profileId}:{}),testMode:$('test-mode').checked};await send(editing?{type:'edit',id:editing,task}:{type:'import',tasks:[task]});editing=null;$('task-form').reset();platform();show('pending');message('已保存，重复内容不会新增。');})();});
+for(const b of document.querySelectorAll('[data-view]'))b.addEventListener('click',()=>show(b.dataset.view));
+$('platform').addEventListener('change',platform);for(const id of ['title','body'])$(id).addEventListener('input',platform);
+$('cancel').addEventListener('click',()=>{editing=null;$('task-form').reset();platform();show('pending');});$('filter').addEventListener('change',render);
+$('connect').addEventListener('click',safe(()=>connect()));$('open-creator').addEventListener('click',()=>chrome.tabs.create({url:EDITORS.xhs,active:true}));$('refresh').addEventListener('click',safe(()=>send({type:'list'})));$('test-resume').addEventListener('click',safe(async()=>{if(confirm('我已查看测试结果并人工处理测试帖。解除全局暂停不会解除未知任务的账号锁，是否继续？'))await send({type:'test_resume',reviewed:true});}));
+function download(data,name){const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=el('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+$('export').addEventListener('click',safe(async()=>{await request({type:'list'});download(exportBackup(state),'social-publish-v3-backup.json');}));$('diagnostic').addEventListener('click',()=>download(diagnostic(state),'social-publish-redacted-diagnostic.json'));
+for(const id of ['import','restore'])$(id).addEventListener('change',safe(async()=>{const f=$(id).files[0];try{if(!f)return;if(f.size>(id==='restore'?5000000:512000))throw Error('文件过大');const data=JSON.parse(await f.text());await send(id==='restore'?{type:'restore',backup:data}:{type:'import',tasks:data});message(id==='restore'?'恢复完成；安全冲突隔离为未知并保留双方证据，不能解除为草稿。':'新稿导入完成');}finally{$(id).value='';}}));
+chrome.storage.onChanged.addListener((changes,area)=>{if(area==='local'&&changes.queue){state=changes.queue.newValue;render();}});
+platform();safe(()=>send({type:'list'}))();

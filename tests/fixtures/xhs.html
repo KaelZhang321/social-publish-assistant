@@ -1,0 +1,11 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>Synthetic XHS fixture — never publish</title>
+<div class="user-name">合成测试号</div><div class="user-id">小红书号：fixture_123</div>
+<input type="file" accept="image/png,image/jpeg"><div class="upload-preview"></div>
+<input placeholder="填写标题"><div class="tiptap" contenteditable="true"></div>
+<div class="note-item" data-note-id="0123456789abcdef01234567"><span class="title">测试不要发布</span><span class="status">审核中</span></div>
+<script>
+document.querySelector('input[type=file]').addEventListener('change',event=>{
+ if(new URL(location.href).searchParams.get('from')==='fail'){const error=document.createElement('p');error.className='upload-error';error.textContent='合成上传失败';document.body.append(error);return;}
+ const img=document.createElement('img');img.src=URL.createObjectURL(event.target.files[0]);document.querySelector('.upload-preview').append(img);
+});
+</script></html>

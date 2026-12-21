@@ -1,13 +1,20 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>社媒发布助手</title><link rel="stylesheet" href="style.css"></head>
-<body><h1>社媒发布助手</h1><p class="notice">仅本地队列。不自动发帖、不登录、不读取网页。请自行粘贴与提交。回执均为用户记录，未远端核验。</p>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>社媒发布助手</title><link rel="stylesheet" href="style.css"></head><body>
+<h1>社媒发布助手 <small>0.3.0</small></h1><p class="notice">小红书单图填入实验中；其他平台人工交接。不自动发布。</p>
+<nav aria-label="工作台"><button data-view="pending">待发布</button><button data-view="new">新建稿件</button><button data-view="history">发布记录</button><button data-view="settings">设置</button></nav>
 <p id="message" role="status" aria-live="polite"></p>
-<details open><summary>新建 / 编辑稿件</summary><form id="task-form">
-<label>平台<select id="platform"><option value="x">X</option><option value="weibo">微博</option><option value="xhs">小红书</option><option value="wechat">公众号</option><option value="substack">Substack</option></select></label>
-<label>账号标识<input id="account" required maxlength="80" placeholder="handle / 数字 UID / publication 子域名"></label>
-<label>标题<input id="title" maxlength="200"></label><label>正文<textarea id="body" required maxlength="20000" rows="7"></textarea></label>
-<button type="submit" id="save">保存为草稿</button><button type="button" id="cancel">取消编辑</button></form>
-<label>导入 JSON（最多 500 KB / 100 项）<input id="import" type="file" accept=".json,application/json"></label><p>JSON 格式：[{platform, account, title, body}]。请只导入可信文件，不存密码或令牌。</p></details>
-<div class="toolbar"><button id="refresh">刷新队列</button><button id="export">导出本地队列备份</button></div>
-<p>备份可能包含私稿，仅保存在你选择的位置。备份用于审计，不可直接重导入恢复。</p><section id="tasks" aria-label="任务队列"></section>
+<section id="new" hidden><h2>新建 / 编辑稿件</h2><form id="task-form">
+<label>平台<select id="platform"><option value="xhs">小红书 · 实验中</option><option value="x">X · 人工</option><option value="weibo">微博 · 人工</option><option value="wechat">公众号 · 人工</option><option value="substack">Substack · 人工草稿</option></select></label>
+<label id="profile-label">常用账号<select id="profile"></select></label><label id="account-label" hidden>平台账号<input id="account" maxlength="80" placeholder="handle / 数字 UID / publication 子域名"></label>
+<label>标题<input id="title" maxlength="200"></label><label>正文<textarea id="body" required maxlength="20000" rows="7"></textarea></label><p id="budget" aria-live="polite"></p>
+<label><input id="test-mode" type="checkbox">测试模式：单平台单任务，得到结果即暂停；测试帖由本人处理</label>
+<button id="save" type="submit">保存为草稿</button><button id="cancel" type="button">取消编辑</button></form></section>
+<section id="pending"><h2>待发布</h2><label>平台筛选<select id="filter"><option value="">全部</option><option value="xhs">小红书</option><option value="x">X</option><option value="weibo">微博</option><option value="wechat">公众号</option><option value="substack">Substack</option></select></label><button id="refresh">刷新队列</button></section>
+<section id="history" hidden><h2>发布记录</h2><p>人工声明、平台页面状态、全文核对、公开可见分别记录。归档不删除回执。</p></section>
+<section id="tasks" aria-label="任务队列"></section>
+<section id="settings" hidden><h2>账号与权限</h2><p>仅访问小红书创作中心，用于读取账号、填图文和回读。不读取密码或 Cookie。权限与账号确认、逐篇确认相互独立。</p>
+<button id="connect">连接小红书</button><button id="open-creator">打开创作中心</button><div id="onboarding"></div><div id="profiles"></div>
+<h2>能力与迁移</h2><p>小红书 0.3.0：单图填入、表单回读、管理页观察，隔离 fixture 已测，真机实验中。X / 微博 / 公众号 / Substack：预检复制和人工回执，本地已测；平台自动提交未支持。Substack 默认草稿意图。</p><p>旧桥须保持停用，勿同时填稿。只有新插件独立填表、本人发布、精确 ID 回读及工作流验收通过且你同意后，才可手动移除旧桥。本次未达真机迁移门禁。</p>
+<h2>容量与备份</h2><p id="capacity"></p><button id="export">导出可恢复备份（包含私稿）</button><label>恢复版本化备份（保留回执与未知锁）<input id="restore" type="file" accept="application/json,.json"></label><label>导入新稿 JSON（不用于恢复历史状态）<input id="import" type="file" accept="application/json,.json"></label><button id="test-resume">本人已处理测试帖，恢复下一次测试</button>
+<details><summary>高级诊断</summary><p>默认仅导出版本、阶段、错误码和适配健康，无账号、正文、URL 或图片。备份则含完整私稿，请自行保管。</p><button id="diagnostic">导出脱敏诊断</button></details></section>
 <script type="module" src="sidepanel.js"></script></body></html>

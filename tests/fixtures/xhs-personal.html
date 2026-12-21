@@ -1,0 +1,5 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>Synthetic creator personal fixture</title>
+<div class="user-info"><span class="name-box">合成个人号</span></div>
+<input type="file" accept=".jpg,.jpeg,.png,.webp"><div class="upload-preview"></div>
+<input placeholder="填写标题"><div class="tiptap" contenteditable="true"></div>
+<script>document.querySelector('input[type=file]').addEventListener('change',e=>{const img=document.createElement('img');img.src=URL.createObjectURL(e.target.files[0]);document.querySelector('.upload-preview').append(img);});</script></html>

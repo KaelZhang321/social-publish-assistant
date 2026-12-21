@@ -1,10 +1,11 @@
 {
  "manifest_version":3,
  "name":"社媒发布助手 · 人工交接",
- "version":"0.1.0",
+ "version":"0.3.0",
  "description":"本地任务队列、原生文案预检、人工交接和用户记录回执。不自动发帖。",
  "minimum_chrome_version":"116",
- "permissions":["storage","sidePanel","clipboardWrite"],
+ "permissions":["storage","sidePanel","clipboardWrite","scripting"],
+ "optional_host_permissions":["https://creator.xiaohongshu.com/*"],
  "background":{"service_worker":"worker.js","type":"module"},
  "action":{"default_title":"打开发布助手"},
  "side_panel":{"default_path":"sidepanel.html"},

@@ -1,97 +1,66 @@
-"""Optional real MV3 smoke test. Uses installed Playwright, isolated scratch profile.
-No platform navigation, credentials, remote publishing or daily Chrome access.
-"""
+"""Real isolated MV3 workbench regression. All HTTPS blocked; synthetic data only."""
 import json
 import os
-from pathlib import Path
 import tempfile
+from pathlib import Path
 from playwright.sync_api import sync_playwright
-
-ROOT = Path(__file__).resolve().parents[1]
-# Respect an existing caller-selected temporary directory; otherwise use tempfile.
-_tmpdir = os.environ.get('TMPDIR')
-SCRATCH = _tmpdir if _tmpdir and Path(_tmpdir).is_dir() else None
-
+ROOT=Path(__file__).resolve().parents[1]
 def run():
-    with tempfile.TemporaryDirectory(prefix='social-assistant-browser-', dir=SCRATCH) as profile:
-        with sync_playwright() as p:
-            context = p.chromium.launch_persistent_context(
-                profile, executable_path=os.environ.get('CHROME_BIN', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'),
-                headless=True, args=[f'--disable-extensions-except={ROOT / "extension"}', f'--load-extension={ROOT / "extension"}', '--no-first-run'],
-                permissions=['clipboard-read', 'clipboard-write'])
-            try:
-                worker = context.service_workers[0] if context.service_workers else context.wait_for_event('serviceworker', timeout=15000)
-                extension_id = worker.url.split('/')[2]
-                page = context.new_page()
-                page.goto(f'chrome-extension://{extension_id}/sidepanel.html')
-                page.wait_for_selector('#tasks p')
-                errors = []
-                page.on('pageerror', lambda error: errors.append(str(error)))
-                # Deny platform/network access throughout this test.
-                requests = []
-                def guard(route):
-                    requests.append(route.request.url)
-                    route.abort()
-                context.route('https://**/*', guard)
-                page.locator('#account').fill('demo_account')
-                page.locator('#body').fill('Synthetic browser task. Not for publication.')
-                page.locator('#save').click()
-                page.wait_for_selector('article')
-                assert page.locator('article').count() == 1
-                page.get_by_role('button', name='复制正文', exact=True).click()
-                page.wait_for_function("() => document.querySelector('#message').textContent.includes('已复制正文')")
-                assert page.evaluate('navigator.clipboard.readText()') == 'Synthetic browser task. Not for publication.'
-                page.locator('article input[type=checkbox]').check()
-                page.get_by_role('button', name='确认此版本', exact=True).click()
-                page.get_by_role('button', name='开始人工交接', exact=True).wait_for()
-                page.get_by_role('button', name='编辑', exact=True).click()
-                page.locator('#body').fill('Revised synthetic browser task. Not for publication.')
-                page.locator('#save').click()
-                page.wait_for_function("() => document.querySelector('article h2').textContent.includes('v2')")
-                assert page.get_by_role('button', name='开始人工交接', exact=True).count() == 0
-                page.locator('article input[type=checkbox]').check()
-                page.get_by_role('button', name='确认此版本', exact=True).click()
-                page.get_by_role('button', name='开始人工交接', exact=True).click()
-                page.get_by_role('button', name='标记提交状态未知', exact=True).click()
-                page.wait_for_function("() => document.querySelector('article strong').textContent === '提交状态未知'")
-                page.reload()
-                page.wait_for_function("() => document.querySelector('article strong')?.textContent === '提交状态未知'")
-                assert page.get_by_role('button', name='开始人工交接', exact=True).count() == 0
-                page.get_by_text('对账解锁（确认未发布）', exact=True).click()
-                page.get_by_placeholder('重复输入账号', exact=True).fill('demo_account')
-                page.get_by_placeholder('我已在目标账号核查，确认此稿未发布', exact=True).fill('我已在目标账号核查，确认此稿未发布')
-                page.get_by_placeholder('具体核查位置和依据，至少 10 字，勿填写密码').fill('合成测试核查依据：没有访问平台也没有发布该稿件')
-                page.get_by_label('确认未发布；若仍不确定，不得解锁重发').check()
-                page.get_by_role('button', name='记录对账并退回草稿', exact=True).click()
-                page.get_by_role('button', name='确认此版本', exact=True).wait_for()
-                page.locator('article > label input[type=checkbox]').check()
-                page.get_by_role('button', name='确认此版本', exact=True).click()
-                page.get_by_role('button', name='开始人工交接', exact=True).click()
-                page.get_by_text('人工记录发布回执', exact=True).click()
-                page.get_by_placeholder('完整 HTTPS 作品 URL').fill('https://x.com/demo_account/status/123456789')
-                page.get_by_placeholder('重复输入账号 demo_account', exact=True).fill('demo_account')
-                page.get_by_label('我已在远端人工核对发布账号与完整正文；这是人工记录，不是远端验证').check()
-                page.get_by_role('button', name='保存人工回执', exact=True).click()
-                page.wait_for_function("() => document.querySelector('article strong').textContent === '用户记录已发布（未远端核验）'")
-                # This is deliberately a synthetic unverified receipt, not a claim of publication.
-                # JSON import path: duplicate canonical content is skipped.
-                payload = [{'platform': 'x', 'account': 'demo_account', 'body': 'Revised synthetic browser task. Not for publication.'}, {'platform': 'weibo', 'account': '123456789', 'body': '<img src=x onerror=alert(1)> Synthetic import'}]
-                page.locator('#import').set_input_files({'name': 'synthetic.json', 'mimeType': 'application/json', 'buffer': json.dumps(payload).encode()})
-                page.wait_for_function("() => document.querySelectorAll('article').length === 2")
-                assert page.locator('article img').count() == 0
-                # Separate sidepanel page reads exact persisted state, then concurrently imports same task.
-                second = context.new_page()
-                second.goto(page.url)
-                second.wait_for_function("() => document.querySelectorAll('article').length === 2")
-                command = {'type': 'import', 'tasks': [{'platform': 'x', 'account': 'another_demo', 'body': 'Concurrent synthetic import'}]}
-                page.evaluate('(command) => Promise.all(Array.from({length:10}, () => chrome.runtime.sendMessage(command)))', command)
-                second.wait_for_function("() => document.querySelectorAll('article').length === 3")
-                assert page.locator('article').count() == 3
-                assert not errors, errors
-                assert not requests, requests
-                print(json.dumps({'result': 'PASS', 'browser': context.browser.version, 'extension_id': extension_id, 'checks': ['real MV3 worker loaded', 'manual task creation', 'clipboard round-trip', 'revision invalidates confirmation', 'manual handoff', 'unknown blocks re-handoff', 'reload persistence', 'explicit nonpublication reconciliation', 'synthetic user-recorded unverified receipt', 'JSON import deduplication', 'HTML renders as text', 'multi-page persistence and concurrent worker dedupe', 'no platform requests', 'no page errors']}, ensure_ascii=False, indent=2))
-            finally:
-                context.close()
+ with tempfile.TemporaryDirectory(prefix='spa-v03-',dir=os.environ['TMPDIR']) as profile:
+  with sync_playwright() as p:
+   ctx=p.chromium.launch_persistent_context(profile,executable_path=os.environ['CHROME_BIN'],headless=True,args=[f'--disable-extensions-except={ROOT/"extension"}',f'--load-extension={ROOT/"extension"}'],permissions=['clipboard-read','clipboard-write'])
+   try:
+    requests=[]
+    def block(r):
+     requests.append(r.request.url)
+     r.abort()
+    ctx.route('https://**/*',block)
+    worker=ctx.service_workers[0] if ctx.service_workers else ctx.wait_for_event('serviceworker')
+    page=ctx.new_page();page.goto(f'chrome-extension://{worker.url.split("/")[2]}/sidepanel.html')
+    page.wait_for_selector('#tasks .empty')
+    errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+    def call(m):
+     r=page.evaluate('(m)=>chrome.runtime.sendMessage(m)',m)
+     assert r['ok'],r
+     return r
+    page.get_by_role('button',name='新建稿件',exact=True).click()
 
-if __name__ == '__main__':
-    run()
+    page.locator('#platform').select_option(value='x');page.locator('#account').fill('demo_account');page.locator('#body').fill('Synthetic v0.3 never published')
+    page.locator('#save').click();page.locator('article').wait_for()
+    page.get_by_role('button',name='复制正文',exact=True).click()
+    page.wait_for_function("() => document.querySelector('#message').textContent.includes('已复制正文')")
+    assert page.evaluate('navigator.clipboard.readText()')=='Synthetic v0.3 never published'
+    page.get_by_role('button',name='编辑稿件',exact=True).click();page.locator('#body').fill('Synthetic revision two')
+    page.locator('#save').click();page.wait_for_function("() => document.querySelector('article pre').textContent==='Synthetic revision two'")
+    t=call({'type':'list'})['state']['tasks'][0];assert t['revision']==2 and t['confirmation'] is None
+    page.get_by_role('button',name='确认并开始人工交接',exact=True).focus();page.keyboard.press('Enter')
+    page.get_by_role('button',name='标记提交状态未知',exact=True).wait_for()
+    page.get_by_text('人工记录发布回执',exact=True).click();page.get_by_label('回执链接',exact=True).fill('https://x.com/demo_account/status/123')
+    page.get_by_role('button',name='标记提交状态未知',exact=True).click()
+    page.wait_for_function("() => document.querySelector('article strong').textContent.includes('结果未知')")
+    assert page.get_by_label('回执链接',exact=True).input_value()=='https://x.com/demo_account/status/123'
+    assert page.evaluate("document.activeElement.closest('article')?.dataset.id")==t['id']
+    page.reload();page.wait_for_function("() => document.querySelector('article strong')?.textContent.includes('结果未知')")
+    assert not page.get_by_role('button',name='确认并开始人工交接',exact=True).count()
+    backup=page.evaluate("async () => {const {exportBackup}=await import('./core.js');return exportBackup((await chrome.runtime.sendMessage({type:'list'})).state)}")
+    call({'type':'restore','backup':backup});assert call({'type':'list'})['state']['tasks'][0]['status']=='submission_unknown'
+    # Reverse safety conflict: local handoff with no attempt versus incoming unknown with attempt.
+    conflict=call({'type':'import','tasks':[{'platform':'weibo','account':'123','body':'合成恢复冲突'}]})['state']['tasks'][-1]
+    cc={'id':conflict['id'],'revision':1,'platform':'weibo','account':'123'}
+    call({'type':'confirm',**cc,'reviewed':True});call({'type':'handoff',**cc})
+    incoming=page.evaluate("async()=>{const {exportBackup}=await import('./core.js');return exportBackup((await chrome.runtime.sendMessage({type:'list'})).state)}")
+    remote=next(x for x in incoming['state']['tasks'] if x['id']==conflict['id']);remote['status']='submission_unknown';remote['xhs']={'attempt':{'id':'synthetic-incoming-attempt','sideEffectsPossible':True}};remote['log'].append({'event':'incoming-evidence'})
+    merged=call({'type':'restore','backup':incoming})['state'];restored=next(x for x in merged['tasks'] if x['id']==conflict['id'])
+    assert restored['status']=='submission_unknown' and restored['xhs']['attempt']['id']=='synthetic-incoming-attempt' and restored['restoreConflict']
+    rejected=page.evaluate('(m)=>chrome.runtime.sendMessage(m)',{'type':'reconcile','id':conflict['id'],'account':'123','notPublished':True,'statement':'我已在目标账号核查，确认此稿未发布','note':'合成恢复冲突不能被未发布声明解除'})
+    assert not rejected['ok']
+    # An incoming draft cannot downgrade an existing unknown record.
+    backup['state']['tasks'][0]['status']='draft';call({'type':'restore','backup':backup});assert call({'type':'list'})['state']['tasks'][0]['status']=='submission_unknown'
+    page.set_viewport_size({'width':320,'height':700});assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+    page.get_by_role('button',name='设置',exact=True).click();assert page.locator('#settings').is_visible()
+    diag=page.evaluate("async () => {const {diagnostic}=await import('./core.js');return diagnostic((await chrome.runtime.sendMessage({type:'list'})).state)}")
+    assert 'demo_account' not in json.dumps(diag) and 'Synthetic' not in json.dumps(diag)
+    assert not requests and not errors,(requests,errors)
+    print(json.dumps({'result':'PASS','browser':worker.evaluate("navigator.userAgent.match(/Chrome\\/([0-9.]+)/)?.[1]"),'checks':['four-entry navigation','manual creation and clipboard roundtrip','edit invalidation','unknown persistence and retry refusal','versioned backup conflict safety','incoming unknown attempt quarantines local handoff and blocks reconcile','keyboard task focus and receipt input preserved','320px layout','redacted diagnostic','zero HTTPS requests','zero page errors']},ensure_ascii=False))
+   finally:ctx.close()
+if __name__=='__main__':run()
