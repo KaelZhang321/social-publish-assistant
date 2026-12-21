@@ -175,7 +175,7 @@ def run():
                 out_lines = [json.loads(x) for x in mcp.stdout.strip().split('\n')]
                 by_id = {x['id']: x for x in out_lines}
                 caps_mcp = json.loads(by_id[2]['result']['content'][0]['text'])
-                assert caps_mcp['ok'] and caps_mcp['extensionVersion'] == '0.5.0' and caps_mcp['adapterVersion'] == 'xhs-dom-1'
+                assert caps_mcp['ok'] and caps_mcp['extensionVersion'] == '0.5.0' and caps_mcp['adapterVersion'] == 'xhs-dom-2'
                 assert 'task.package.propose' in caps_mcp['actions'] and 'task.import' in caps_mcp['forbidden']
                 summary_mcp = json.loads(by_id[3]['result']['content'][0]['text'])
                 assert summary_mcp['ok'] and summary_mcp['summary']['counts']['tasks'] == 3

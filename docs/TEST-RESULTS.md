@@ -160,14 +160,14 @@ TMPDIR=/your/scratch CHROME_BIN='/path/to/chrome-for-testing' python3 scripts/na
 
 | 检查 | 结果 | 说明 |
 | --- | --- | --- |
-| `npm test` | **70 / 70 通过，0 失败** | 原 62 项 + `tests/v05.test.js` 8 项（只读预检、恢复预检与容量、冲突/保留本地草稿、账号排序/引用保护删除、归档摘要 JSON/CSV、冲突审计包、版本/错误码/诊断、MCP stdio 协议与本地校验/图片拒绝/未知工具） |
+| `npm test` | **71 / 71 通过，0 失败** | 原 62 项 + `tests/v05.test.js` 8 项 + `tests/xhs.test.js` 1 项（上传未知后现场核对归档并解除账号锁；覆盖只读预检、恢复预检与容量、冲突/保留本地草稿、账号排序/引用保护删除、归档摘要 JSON/CSV、冲突审计包、版本/错误码/诊断、MCP stdio 协议与本地校验/图片拒绝/未知工具） |
 | `npm run check` | 通过 | 全部 JS 语法、manifest JSON 与精确权限、CSP、版本 0.5.0、native host 清单检查 |
 | `scripts/browser_smoke.py` | PASS | 四入口、剪贴板、未知锁、备份冲突、键盘焦点、320px、零 HTTPS、零 page error |
-| `scripts/xhs_browser_smoke.py` | PASS | 含真实 fixture 编辑器只读健康检查（`xhs-dom-1`、图文编辑页、`.health-cell.is-ok ≥ 3`、无警告、`health.readOnly === true`）；其余 XHS 填表/回读/管理页观察回归通过 |
+| `scripts/xhs_browser_smoke.py` | PASS | 含真实 fixture 编辑器只读健康检查（`xhs-dom-2`、图文编辑页、`.health-cell.is-ok ≥ 3`、无警告、`health.readOnly === true`）；其余 XHS 填表/回读/管理页观察回归通过 |
 | `scripts/v04_browser_smoke.py` | PASS | 任务包+图片、冲突并排审计与一键处理、发布记录分页、320px 四视图等原 10 项 |
 | `scripts/v05_browser_smoke.py` | PASS | 11 项：回执即时预检不改状态（错误 `RECEIPT_INVALID`、合法显示“仅为只读预检”）、恢复预检取消零写入/确认后新增任务、账号排序与引用中删除禁用/未使用可删除、无权限健康检查 `PERMISSION_REQUIRED`、错误码表 12 行、归档摘要 JSON/CSV 不含正文+CSV BOM+公式注入防护（tags 单元 `"'=SUM(1,1)、归档"`）、冲突审计导出双方记录、深色默认+主题切换持久化、320px 无横向溢出、零 HTTPS、零 page error |
 | `scripts/native_bridge_smoke.py` | PASS | 10 项：可信宿主连接、CLI ping/capabilities（0.5.0）、坏 token/协议/禁用动作拒绝、build/validate/propose/dedupe/list、脱敏、图片包拒绝、用户点击导入提案、MCP stdio 经受限桥完成 capabilities/summary/propose/list 且输出无秘密文本、零 HTTPS、零 page error |
-| `npm run package` | 通过 | `dist/social-publish-assistant-0.5.0.zip`：83KB，13 个白名单文件（9 个基础文件 + 4 个图标）；`dist/social-publish-assistant-0.5.0-bridge.zip`：44KB，8 个组件文件 + 安装说明；ZIP 完整性断言通过 |
+| `npm run package` | 通过 | `dist/social-publish-assistant-0.5.0.zip`：约 86KB，13 个白名单文件（含真机适配修复）；`dist/social-publish-assistant-0.5.0-bridge.zip`：约 45KB，8 个组件文件 + 安装说明；ZIP 完整性断言通过 |
 
 ### 本轮修复记录
 
@@ -182,10 +182,32 @@ TMPDIR=/your/scratch CHROME_BIN='/path/to/chrome-for-testing' python3 scripts/na
 - 打开 `sidepanel.html`：深色“玄夜黑金”顶栏显示 `0.5.0` 与主题切换按钮；既有队列原样保留（待办 3：1 个 X 已交接 + 2 个小红书草稿），无迁移或错误提示；未创建、编辑、确认或发布任何任务。
 - 设置页显示“本地桥已连接（com.kael.social_publish_assistant）· 已处理 3 个请求”；真实 Chrome 中通过 GUI 截图确认黑色背景、金色主按钮、金色状态线与宋体标题正常渲染。
 - 本机执行 `node tools/spa-task.mjs ping`：`ok: true`、`extensionVersion: "0.5.0"`、`host: "com.kael.social_publish_assistant"`。
-- `capabilities`：`extensionVersion: "0.5.0"`、`adapterVersion: "xhs-dom-1"`、`errorCodes` 返回完整 12 项固定数组。
+- `capabilities`：`extensionVersion: "0.5.0"`、`adapterVersion: "xhs-dom-2"`、`errorCodes` 返回完整 12 项固定数组。
 
 ### 未执行 / 边界
 
 - 未访问真实平台服务器、未登录真实平台账号、未填写或发布真实帖子、未读取 Cookie 或密码、未自动提交。
-- 未执行 git commit / push；`docs/privacy.html` 尚未部署到 GitHub Pages；Chrome Web Store 尚未提交，能否上架与审核结果以 Google 实际规则为准。
-- 真机小红书上传/暂存/手动发布/精确 ID 回读与原生授权弹窗仍待用户验收。
+- 真机验证完成后，扩展修复与站点更新已纳入提交/推送；Chrome Web Store 尚未提交，能否上架与审核结果以 Google 实际规则为准。
+- 真机小红书单图上传、标题正文填入、表单回读已验证；暂存/手动发布、精确 ID 管理页回读与原生授权弹窗仍待用户验收。
+
+
+## 真实小红书平台真机验证（2026-12-21）
+
+### 环境与边界
+
+- 用户日常 Chrome（profile 落日余晖，已登录账号“张永亮说AI”）打开真实 `https://creator.xiaohongshu.com/publish/publish` 普通图文编辑页；扩展通过“检查当前页面 → 重新确认 → 保存账号确认 → 预览 → 确认并填入”执行。
+- 仅上传测试图 `/tmp/spa_real_test.png`（1080×1440 PNG，46112 字节），填入标题“真机适配测试稿3”与正文“真实小红书适配验证，仅填入草稿不发布。”；**从未点击“发布”或“暂存离开”**。
+- 真实页面最终可见：标题、正文、图片缩略图与右侧笔记预览均正确，扩展结果卡显示“已填入创作中心，尚未发布”，证据为“表单已回读”。
+
+### 真机暴露并修复的问题
+
+1. **编辑页懒加载**：真实上传图片前 DOM 没有标题输入框与正文编辑器（健康检查 title/body 命中 0）。修复：`xhs-dom.js` 新增 `editorLazy`，`health` 返回 `editorLazy`；`worker.js` 对“空页 + 唯一上传控件 + 标题/正文未挂载”不误报 `PAGE_CHANGED`；`prepare/fill` 的 upload 阶段只要求上传控件，上传后等待标题/正文就绪。
+2. **上传后上传控件消失/清空**：真实平台首次上传后 `input[type=file]` 清空并可能再挂载一个同 accept 的空控件。修复：`assertMedia` 不再要求唯一 `fileControl()`，改为只校验“仍在且有文件”的控件；重复空控件不视为异常；`fileControl()` 仅用于上传前定位。
+3. **图片选择器过宽**：真实页面 `.image-preview img` 同时匹配头像、侧栏预览图（3 个），导致 `单图状态已变化`。修复：真实缩略图为 `.img.preview`（父级 `.format-img`），选择器改为 `.img.preview, .img-container img, .upload-preview img`（去除 `.image-preview img`）。
+4. **ProseMirror 正文写入**：真实正文为 `div.tiptap.ProseMirror[contenteditable="true"]`，直接替换子节点不会同步编辑器状态。修复：`write` 对 contenteditable 使用 `execCommand('insertText')` 并派发 `change`，回读通过。
+5. **上传未知任务无法解账号锁**：前几轮失败留下带 `xhs.attempt` 的 `submission_unknown` 任务，原 `reconcile` 拒绝带 attempt 的未知任务，导致账号锁死。修复：新增 `reconcile_uploaded`（要求 `submission_unknown + xhs.attempt + 明确勾选 + 账号一致 + 备注≥10 字`），原任务完整归档留证并标记 `reconciliation.attested=true`，`locked()` 对该类归档不锁账号；侧栏未知任务卡新增“现场核对后归档留证并解除账号锁”表单。新增 Node 测试 1 项（71/71 通过）。
+
+### 遗留现场
+
+- 真机调试过程在小红书账号草稿箱留下多条测试草稿（图片为测试图，无标题/正文，均未发布）；最新一条“真机适配测试稿3”已填入标题/正文/图片，等待用户检查后决定保留、手动发布或删除。
+- 前两轮失败任务已通过“现场核对后归档留证”归档进扩展 `archives`；最新成功任务为“已填入创作中心，尚未发布”，账号处于正常串行锁定，用户发布并记录回执或对账后可解除。

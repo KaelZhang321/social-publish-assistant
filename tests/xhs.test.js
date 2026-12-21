@@ -22,3 +22,19 @@ test('binding and fill reject stale revision wrong account tab URL identity',()=
 test('durable fill attempt prevents retries, rebind and unknown-state fill',()=>{const s=reduce(bound(),begin,env);assert.equal(s.tasks[0].xhs.attempt.result,'unknown');for(const cmd of [begin,{type:'xhs_bind',...bind}])assert.throws(()=>reduce(s,cmd,env));const failed=reduce(s,{type:'xhs_result',id:'test',revision:1,success:false},env);assert.equal(failed.tasks[0].status,'submission_unknown');assert.throws(()=>reduce(failed,begin,env));});
 test('full form readback and platform observation do not imply published user receipt',()=>{let s=reduce(bound(),begin,env);s=reduce(s,{type:'xhs_result',id:'test',revision:1,success:true,observation:{verification:'form_readback_only_not_submitted'}},env);s=reduce(s,{type:'xhs_observation',id:'test',revision:1,observation:{note:{id:'0123456789abcdef01234567',status:'审核中'}}},env);assert.equal(s.tasks[0].receipt,null);assert.equal(s.tasks[0].status,'handed_off');assert.ok(s.tasks[0].xhs.platformObservation);assert.throws(()=>reduce(s,begin,env));});
 test('revision change clears identity binding and UTF16 title budget enforced',()=>{const s=reduce(bound(),{type:'edit',id:'test',task:{platform:'xhs',account:'fixture_123',title:'改稿',body:'改稿正文'}},env);assert.equal(s.tasks[0].xhs,undefined);assert.equal(s.tasks[0].revision,2);assert.ok(preflight({platform:'xhs',title:'😀'.repeat(11),body:'合成'}).length);});
+test('manual check archives uploaded-unknown evidence and clears the XHS account lock',()=>{
+ let s=reduce(bound(),begin,env); s=reduce(s,{type:'xhs_result',id:'test',revision:1,success:false},env);
+ const base={type:'reconcile_uploaded',id:'test',account:'fixture_123',attested:true,note:'已在笔记管理页核对没有此稿的发布记录'};
+ for(const bad of [{attested:false},{note:'太短'},{account:'other'}])assert.throws(()=>reduce(s,{...base,...bad},env));
+ const next=reduce(s,base,env);
+ assert.equal(next.tasks.length,0);assert.equal(next.archives.length,1);
+ assert.equal(next.archives[0].reconciliation.kind,'manual_check_after_upload_unknown');
+ assert.equal(next.archives[0].xhs.attempt.result,'unknown');
+ const env2={id:()=> 'test2',now:()=> 'fixture2'};
+ let t=reduce(next,{type:'import',tasks:[{platform:'xhs',account:'fixture_123',title:'下一条测试',body:'合成正文'}]},env2);
+ assert.equal(t.tasks[0].id,'test2');
+ t=reduce(t,{type:'confirm',id:'test2',platform:'xhs',account:'fixture_123',revision:1,reviewed:true},env2);
+ t=reduce(t,{type:'xhs_bind',...bind,id:'test2'},env2);
+ t=reduce(t,{...begin,id:'test2'},env2);
+ assert.equal(t.tasks[0].status,'handed_off');assert.equal(t.tasks[0].xhs.attempt.result,'unknown');
+});

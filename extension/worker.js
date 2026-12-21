@@ -53,7 +53,8 @@ async function handleHealth() {
       if (h.page === 'unsupported') warn('UNSUPPORTED_PAGE');
       if (h.page === 'editor') {
         if (h.unknownParams.length) warn('UNSUPPORTED_PAGE', `页面包含未知参数：${h.unknownParams.join('、')}；拒绝写入`);
-        const missing = [h.selectorHits.title === 1 ? null : '标题输入框', h.selectorHits.body === 1 ? null : '正文编辑器', h.selectorHits.file === 1 ? null : '单图上传控件'].filter(Boolean);
+        const lazyBlank = h.editorEmpty === true && h.selectorHits.file === 1 && h.selectorHits.title === 0 && h.selectorHits.body === 0;
+        const missing = [lazyBlank || h.selectorHits.title === 1 ? null : '标题输入框', lazyBlank || h.selectorHits.body === 1 ? null : '正文编辑器', h.selectorHits.file >= 1 ? null : '单图上传控件'].filter(Boolean);
         if (missing.length) warn('PAGE_CHANGED', `未唯一命中：${missing.join('、')}；可能是平台改版，不会自动修复`);
         if (h.editorContent) warn('PAGE_NOT_EMPTY');
         if (!h.identity) warn('PAGE_CHANGED', '未能从可见账号区读取昵称；请确认登录状态');
@@ -169,7 +170,7 @@ async function handleHealth() {
       throw error;
     }
   }
-  const allowed = ['list', 'import', 'import_package', 'proposal_accept', 'proposal_discard', 'edit', 'annotate', 'confirm', 'handoff', 'unknown', 'reconcile', 'resolve_conflict', 'receipt', 'restore', 'archive', 'test_resume', 'media', 'profile_move', 'profile_delete'];
+  const allowed = ['list', 'import', 'import_package', 'proposal_accept', 'proposal_discard', 'edit', 'annotate', 'confirm', 'handoff', 'unknown', 'reconcile', 'reconcile_uploaded', 'resolve_conflict', 'receipt', 'restore', 'archive', 'test_resume', 'media', 'profile_move', 'profile_delete'];
   if (!allowed.includes(m.type)) throw new Error('不支持的外部命令');
   return {state: await dispatch(m)};
 }

@@ -41,7 +41,7 @@ node tools/spa-task.mjs proposals
 node tools/spa-task.mjs summary
 ```
 
-所有命令输出 JSON。退出码非 0 时读取 `code` / `problem.what` / `problem.next`，不要盲目重试。若 `ping` 返回 `EXTENSION_UNAVAILABLE`，告诉用户：需要运行 `python3 scripts/install_native_host.py`，在 `chrome://extensions` 重新加载 0.5.0 扩展并在设置页查看“本地桥已连接”。`capabilities` 返回 `extensionVersion`、`adapterVersion`（当前 `xhs-dom-1`）、`errorCodes`（12 项固定平台错误码）与 `platforms`，写规则前先核对。
+所有命令输出 JSON。退出码非 0 时读取 `code` / `problem.what` / `problem.next`，不要盲目重试。若 `ping` 返回 `EXTENSION_UNAVAILABLE`，告诉用户：需要运行 `python3 scripts/install_native_host.py`，在 `chrome://extensions` 重新加载 0.5.0 扩展并在设置页查看“本地桥已连接”。`capabilities` 返回 `extensionVersion`、`adapterVersion`（当前 `xhs-dom-2`）、`errorCodes`（12 项固定平台错误码）与 `platforms`，写规则前先核对。
 
 ### MCP 方式（零依赖）
 

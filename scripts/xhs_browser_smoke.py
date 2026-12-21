@@ -42,7 +42,7 @@ def run():
     panel.locator('#health-check').click()
     panel.locator('#health-result .health-tab').wait_for()
     health_text=panel.locator('#health-result').text_content()
-    assert '适配器 xhs-dom-1' in health_text and '图文编辑页' in health_text and '只读检查完成' in health_text, health_text
+    assert '适配器 xhs-dom-2' in health_text and '图文编辑页' in health_text and '只读检查完成' in health_text, health_text
     assert panel.locator('#health-result .health-warning').count()==0, health_text
     assert panel.locator('#health-result .health-cell.is-ok').count()>=3, health_text
     health=call({'type':'xhs_health'})['health']; assert health['readOnly'] is True and health['permission'] is True and health['tabs'][0]['page']=='editor'

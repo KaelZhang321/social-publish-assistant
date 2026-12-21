@@ -1,6 +1,6 @@
 # Chrome Web Store 上架材料 · v0.5.0
 
-> 本文件是提交素材与审核说明，不代替 Chrome Web Store 官方规则；是否能上架、审核时长与最终结论以 Google 实际规则和审核结果为准。当前未执行提交， `docs/privacy.html` 也尚未部署到公网，提交前需先完成部署并填入下方隐私政策 URL。
+> 本文件是提交素材与审核说明，不代替 Chrome Web Store 官方规则；是否能上架、审核时长与最终结论以 Google 实际规则和审核结果为准。当前未执行商店提交；`docs/privacy.html` 已部署到 GitHub Pages，隐私政策公网 URL 已填入下方。
 
 ## 1. 商品详情
 
@@ -12,7 +12,7 @@
 | 语言 | 中文（简体） |
 | 图标 | `store/icon-128.png`（128×128 PNG，96×96 图形 + 留白） |
 | 截图 | `store/screenshots/01-pending-workbench.png`、`02-history-records.png`、`03-health-bridge.png`（均为 1280×800，真实 UI 合成） |
-| 隐私政策 URL（提交前必须可公开访问） | `https://kaelzhang321.github.io/social-publish-assistant/privacy.html`（待部署；备用：仓库 `docs/privacy.html` 发布后的 Pages 地址） |
+| 隐私政策 URL（提交前必须可公开访问） | `https://kaelzhang321.github.io/social-publish-assistant/privacy.html`（已部署，2026-12-21 返回 200） |
 | 支持链接 | `https://github.com/KaelZhang321/social-publish-assistant/issues` |
 | 扩展包 | `dist/social-publish-assistant-0.5.0.zip`（13 个白名单文件，manifest 位于 ZIP 根目录） |
 

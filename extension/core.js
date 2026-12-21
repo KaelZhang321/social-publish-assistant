@@ -1,7 +1,7 @@
 import {validateBinding} from './xhs-contract.js';
 
 export const APP_VERSION = '0.5.0';
-export const ADAPTER_VERSION = 'xhs-dom-1';
+export const ADAPTER_VERSION = 'xhs-dom-2';
 export const STATE_VERSION = 4;
 export const MAX_TASKS = 100;
 export const MAX_ARCHIVES = 500;
@@ -108,7 +108,9 @@ function identities(s, t) {
 }
 
 function locked(s, t) {
-  return [...s.tasks, ...s.archives].some((other) => other.id !== t.id && (active(other) || other.restoreConflict) && identities(s, t).some((a) => identities(s, other).some((b) => a.platform === b.platform && (a.account === b.account || !a.stable || !b.stable || a.stable === b.stable))));
+  // An archived uploaded-unknown task that the user reconciled after checking the platform keeps its evidence but no longer holds the account lock.
+  const blocking = (other) => other.restoreConflict || (active(other) && other.reconciliation?.attested !== true);
+  return [...s.tasks, ...s.archives].some((other) => other.id !== t.id && blocking(other) && identities(s, t).some((a) => identities(s, other).some((b) => a.platform === b.platform && (a.account === b.account || !a.stable || !b.stable || a.stable === b.stable))));
 }
 
 function text(v, name, max, empty = false) {
@@ -976,6 +978,18 @@ export function reduce(state, cmd, env = {id: () => crypto.randomUUID(), now: ()
       t.confirmation = null;
       delete t.xhs;
       break;
+    case 'reconcile_uploaded':
+      if (t.status !== 'submission_unknown' || !t.xhs?.attempt || t.restoreConflict) fail('仅有已上传但结果未知的任务可用现场核对归档');
+      if (cmd.attested !== true || cmd.account !== t.account) fail('需人工核对并确认账号一致');
+      {
+        const note = text(cmd.note, '现场核对依据（至少 10 字）', 500);
+        if (note.length < 10) fail('请提供至少 10 字的现场核对依据');
+        log(`reconciled_after_upload_manual_check: ${note}`);
+      }
+      if (s.archives.length >= MAX_ARCHIVES) fail('归档容量已满，请导出备份');
+      s.archives.push({...t, archivedAt: now, reconciliation: {at: now, account: cmd.account, note: String(cmd.note).trim(), attested: true, kind: 'manual_check_after_upload_unknown', preservedStatus: t.status}});
+      s.tasks = s.tasks.filter((x) => x.id !== t.id);
+      return s;
     case 'resolve_conflict':
       if (!t.restoreConflict || t.status !== 'submission_unknown') fail('该任务没有待处理的恢复冲突');
       return resolveConflict(s, t, cmd, now, log);

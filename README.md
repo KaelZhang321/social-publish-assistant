@@ -2,13 +2,13 @@
 
 Chrome MV3 中文侧栏，无 npm 依赖。四入口：待发布、新建稿件、发布记录、设置。**不自动提交，不连接平台 API，不读取 Cookie/密码。**
 
-v0.5.0 完成 v0.4 PRD 遗留的 P1 项，并重做视觉与协作接口：默认 **玄夜黑金** 深色工作台（可切换浅色并持久化）；新增适配健康只读检查、统一错误码表、回执输入即时预检、恢复前预检摘要、归档摘要 JSON/CSV 导出、冲突审计包、账号别名排序/删除、只读/提案型 MCP stdio 封装，以及 Chrome Web Store 上架材料。设计见 [v0.4 PRD](docs/prd/iteration-v0.4.md) 与 [v0.5 PRD](docs/prd/iteration-v0.5.md)，协议见 [agent-protocol-v1](docs/protocol/agent-protocol-v1.md)，证据见 [测试记录](docs/TEST-RESULTS.md)。
+v0.5.0 完成 v0.4 PRD 遗留的 P1 项，并重做视觉与协作接口：默认 **玄夜黑金** 深色工作台（可切换浅色并持久化）；新增适配健康只读检查、统一错误码表、回执输入即时预检、恢复前预检摘要、归档摘要 JSON/CSV 导出、冲突审计包、账号别名排序/删除、只读/提案型 MCP stdio 封装，以及 Chrome Web Store 上架材料。2026-12-21 在真实 Chrome 的小红书创作中心完成单图上传、标题正文填入与表单回读（未点击发布）；真机暴露的懒加载、上传后控件消失/重复、ProseMirror 写入和未知任务归档解锁问题已修复。设计见 [v0.4 PRD](docs/prd/iteration-v0.4.md) 与 [v0.5 PRD](docs/prd/iteration-v0.5.md)，协议见 [agent-protocol-v1](docs/protocol/agent-protocol-v1.md)，证据见 [测试记录](docs/TEST-RESULTS.md)。
 
 ## 能力与证据
 
 | 平台 | v0.5.0 能力 | 实测范围 / 状态 |
 | --- | --- | --- |
-| 小红书 | 本地账号 UUID、本人确认、空白普通图文页单图填入、表单全文回读、管理页精确标题 + ID + 显式状态观察；适配健康只读检查；任务卡展示目标昵称、图片预览、进度步骤 | 隔离 Chrome fixture 已测（含健康检查）；真实上传 / 填表 / 发布仍未验收，**实验中** |
+| 小红书 | 本地账号 UUID、本人确认、空白普通图文页单图填入、表单全文回读、管理页精确标题 + ID + 显式状态观察；适配健康只读检查；任务卡展示目标昵称、图片预览、进度步骤 | 隔离 Chrome fixture 已测；真实 Chrome 已实测单图上传、标题正文填入与表单回读（未点击发布），**实验中** |
 | X | 保守加权 280 预算、复制、人工入口、人工回执、回执即时预检 | 本地流程已测；无 API / 自动提交 |
 | 微博 | 2000 字本地预算、复制、人工入口、人工回执 | 本地规则已测；无自动提交 |
 | 公众号 | 必填标题、复制、人工入口、人工回执 | 本地规则已测；不连接私有脚本 |
@@ -21,7 +21,7 @@ v0.5.0 完成 v0.4 PRD 遗留的 P1 项，并重做视觉与协作接口：默�
 ## v0.5.0 新增
 
 - **玄夜黑金 UI 重做**：默认深色黑曜石 + 香槟金视觉系统（宋体标题、暗色玻璃卡片、金色渐变主操作、状态顶线、金色虚线上传区、分组色点）；右上角可切换浅色并持久化到 `localStorage['spa-theme']`。保留全部功能选择器、键盘焦点、增量渲染与 320px 适配。
-- **适配健康只读检查**：设置页“检查当前页面”只读遍历已打开的小红书创作中心标签页，返回页面类型、登录/风险提示、选择器命中数、绑定要求、可见账号身份与 `adapterVersion: xhs-dom-1`；不点击、不输入、不上传。未授权时返回 `PERMISSION_REQUIRED`，无标签页返回 `UNSUPPORTED_PAGE`。
+- **适配健康只读检查**：设置页“检查当前页面”只读遍历已打开的小红书创作中心标签页，返回页面类型、登录/风险提示、选择器命中数、绑定要求、可见账号身份与 `adapterVersion: xhs-dom-2`；不点击、不输入、不上传。未授权时返回 `PERMISSION_REQUIRED`，无标签页返回 `UNSUPPORTED_PAGE`。
 - **统一错误码表**：`ERROR_CODES` 固定 12 项（`PERMISSION_REQUIRED / LOGIN_REQUIRED / RISK_PROMPT / UNSUPPORTED_PAGE / PAGE_NOT_EMPTY / MEDIA_BASELINE_CHANGED / PAGE_CHANGED / UNKNOWN_KEEP_LOCK / RECEIPT_INVALID / RESTORE_CONFLICT / PRECHECK_FAILED / RESULT_UNKNOWN`）；诊断、结果包、原生桥 `capabilities` 与界面共用。
 - **回执输入即时预检**：小红书任务卡输入回执链接时即时显示格式/域名/账号匹配结果（`previewReceipt`），只读校验，不落库、不改变任务状态；保存时仍执行完整校验。
 - **恢复前预检摘要**：选择备份文件后先显示只读预检卡片（新增任务、新增归档、未变化、冲突隔离、保留本地草稿、新增账号、容量与冲突告警）；点击“取消”不写入，点击“确认恢复”才执行。
@@ -29,7 +29,7 @@ v0.5.0 完成 v0.4 PRD 遗留的 P1 项，并重做视觉与协作接口：默�
 - **独立冲突审计包**：导出当前活动与归档中带冲突的双方原始记录、回执、attempt、日志与处理结果，含完整私稿与链接，导出前二次确认。
 - **账号别名排序/删除**：设置页支持上移/下移/重新确认/删除；仍被任何任务或归档引用的账号禁用删除并提示引用数，确保历史不受影响。
 - **MCP stdio 封装**：新增 `tools/spa-mcp.mjs`（零依赖），暴露 `spa_capabilities / spa_list_proposals / spa_read_summary / spa_validate_package / spa_propose_package`；仅只读/提案，转发到既有受限原生桥；含图片任务包返回 `IMAGES_REQUIRE_PANEL_IMPORT`。
-- **本地 AI 桥增强**：`ping` 返回 `extensionVersion: 0.5.0` 与宿主名；`capabilities` 额外返回 `adapterVersion: xhs-dom-1` 与 `errorCodes`；运行期错误回复带固定 `code` 与下一步建议；支持 `SPA_BRIDGE_DIR` 环境变量覆盖运行时目录（用于隔离测试，默认不变）。
+- **本地 AI 桥增强**：`ping` 返回 `extensionVersion: 0.5.0` 与宿主名；`capabilities` 额外返回 `adapterVersion: xhs-dom-2` 与 `errorCodes`；运行期错误回复带固定 `code` 与下一步建议；支持 `SPA_BRIDGE_DIR` 环境变量覆盖运行时目录（用于隔离测试，默认不变）。
 - **Chrome Web Store 材料**：`store/icon-128.png`、3 张 1280×800 真实 UI 合成截图、`store/listing.md`（商品文案、单一用途、权限理由、远程代码声明、隐私实践、审核说明、更新机制与提交清单）；扩展内新增 16/32/48/128 品牌图标。
 
 ### 延续自 v0.4 的能力
@@ -123,5 +123,5 @@ Node 18+、Python3；smoke 另需 Python Playwright。v0.5.0 通过 Node 回归�
 
 - 小红书真机上传/填表/发布尚未验收；不提供自动提交、视频、多图、长文或旧稿更新。
 - 更多平台原生适配、云同步/团队协作、图片本地持久化、自动提交与平台 API 未纳入本期，需另行隐私与风险评估。
-- Chrome Web Store 能否上架以实际规则与审核结果为准；`docs/privacy.html` 尚未部署到公网，提交前需部署并填写隐私政策 URL；当前未执行商店提交，也未执行 git commit/push。
+- Chrome Web Store 能否上架以实际规则与审核结果为准；`docs/privacy.html` 已部署到 GitHub Pages，隐私政策 URL 已写入 `store/listing.md`；当前未执行商店提交。
 - 原创 MIT；[参考与许可证](docs/REFERENCES.md)。

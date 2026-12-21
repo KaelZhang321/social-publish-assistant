@@ -22,7 +22,8 @@ v0.5.0 的目标：在不放宽任何权限、不引入网络/平台 API、不�
 | A3-导出 | 归档摘要 JSON / CSV（无正文、BOM、公式注入防护）；冲突审计包（双方记录/日志/回执） | 已完成 | Node + 浏览器下载测试 |
 | A4-账号 | 账号别名上移/下移；仅未被任何任务或归档引用的配置可删除 | 已完成 | Node + 浏览器 smoke |
 | MCP | 零依赖 `tools/spa-mcp.mjs` stdio 封装，仅 5 个只读/提案工具 | 已完成 | Node MCP 协议测试 + 原生桥端到端 smoke |
-| 商店 | 128 图标、1280×800 截图 3 张、listing/权限/远程代码/隐私/审核说明 | 材料完成，未提交 | `store/`；隐私页公网部署待用户操作 |
+| 商店 | 128 图标、1280×800 截图 3 张、listing/权限/远程代码/隐私/审核说明 | 材料完成，未提交 | `store/`；隐私页已部署到 GitHub Pages（2026-12-21 返回 200） |
+| 真机适配 | 真实小红书创作中心单图上传、标题正文填入、表单回读；懒加载/上传控件变化/ProseMirror 写入/`reconcile_uploaded` 现场核对归档 | 真机通过（未发布） | `docs/TEST-RESULTS.md` 真机验证记录；`xhs-dom-2` |
 | 发布 | 同步 0.5.0、重新打包、重载本机 Chrome、确认桥连接 | 见 `docs/TEST-RESULTS.md` 与本轮交付说明 | 测试记录 |
 
 ## 3. 设计
@@ -38,7 +39,7 @@ v0.5.0 的目标：在不放宽任何权限、不引入网络/平台 API、不�
 
 ### 3.2 核心契约
 
-- `APP_VERSION = '0.5.0'`；`ADAPTER_VERSION = 'xhs-dom-1'`；storage schema 仍为 v4。
+- `APP_VERSION = '0.5.0'`；`ADAPTER_VERSION = 'xhs-dom-2'`；storage schema 仍为 v4。
 - `ERROR_CODES`：`PERMISSION_REQUIRED / LOGIN_REQUIRED / RISK_PROMPT / UNSUPPORTED_PAGE / PAGE_NOT_EMPTY / MEDIA_BASELINE_CHANGED / PAGE_CHANGED / UNKNOWN_KEEP_LOCK / RECEIPT_INVALID / RESTORE_CONFLICT / PRECHECK_FAILED / RESULT_UNKNOWN`。
 - `previewReceipt(task, raw, account) -> {ok, code, normalized?, message}`：只读，不调用 reducer。
 - `previewRestore(current, backup) -> {ok? counts{newTasks,newArchives,unchanged,keptLocalDrafts,conflicts,movedToArchive,newProfiles}, conflicts[], capacity{tasksAfter,archivesAfter}, warnings[], backupVersion}`：只读；真正恢复仍由 `reduce({type:'restore'})` 执行。
@@ -62,11 +63,11 @@ v0.5.0 的目标：在不放宽任何权限、不引入网络/平台 API、不�
 
 ## 4. 验收与测试结果
 
-- Node：`npm test` 70/70（新增 `tests/v05.test.js` 8 项，覆盖只读预检、恢复预检、账号排序/删除、归档摘要/CSV、冲突审计、错误码/诊断、MCP 协议）。
+- Node：`npm test` 71/71（v0.5 新增 `tests/v05.test.js` 8 项，以及 `tests/xhs.test.js` 1 项“上传未知后现场核对归档并解除账号锁”回归）。
 - 静态：`npm run check` 通过（精确权限、CSP、0.5.0 版本、全部 JS 语法）。
 - 浏览器（Chrome for Testing 148，全部 HTTPS 阻断）：
   - `browser_smoke.py` PASS（基础流程、局部冲突、320px、零请求/错误）。
-  - `xhs_browser_smoke.py` PASS（含真实 fixture 编辑器健康检查：`adapterVersion: xhs-dom-1`、无警告、零写入）。
+  - `xhs_browser_smoke.py` PASS（含真实 fixture 编辑器健康检查：`adapterVersion: xhs-dom-2`、无警告、零写入）。
   - `v04_browser_smoke.py` PASS（任务包+图片、冲突 UI、历史分页、四视图 320px）。
   - `v05_browser_smoke.py` PASS（回执即时预检、恢复预检取消/确认、账号排序/删除、健康无权限提示、错误码表、归档 JSON/CSV 下载、冲突审计导出、主题切换持久化、320px）。
   - `native_bridge_smoke.py` PASS（CLI + 桥 + 隔离 socket + MCP stdio 只读/提案、脱敏断言、零 HTTPS/错误）。
@@ -76,13 +77,13 @@ v0.5.0 的目标：在不放宽任何权限、不引入网络/平台 API、不�
 
 - 不自动提交、不连接平台 API、不读取 Cookie/密码、不放宽权限或 CSP；不引入网络请求。
 - 不实现 P2 的更多平台原生适配、云同步/团队、图片持久化；这些需另行隐私与风险评估。
-- 小红书真机上传/填表/发布仍未验收；“fixture 通过”不等于真实平台兼容性，UI 与 README 均如实标注实验状态。
+- 小红书真机单图上传、标题正文填入、表单回读已于 2026-12-21 通过；“fixture 通过”不等于所有账号/网络环境兼容，仍需人工检查并手动发布，UI 与 README 均如实标注实验状态。
 - 归档摘要不含正文但仍含账号/标题/回执链接/备注/标签；冲突审计含完整私稿与链接，导出前需二次确认并仅本地保管。
 - Chrome Web Store 提交动作与隐私页公网部署由用户操作；能否上架与审核结论以 Google 实际规则为准。
-- 当前改动未 git commit / push。
+- 真机适配修复与文档更新待本次提交并推送；站点静态页同步后由 GitHub Pages 自动构建。
 
 ## 6. 后续待办
 
-1. 用户决定是否提交 Chrome Web Store，并先部署 `docs/privacy.html` 公网地址。
-2. 真机小红书验收（上传、填表、回读、管理页核验、人工发布），必要时更新适配器版本与健康检查选择器。
+1. 用户决定是否提交 Chrome Web Store；隐私页已部署。
+2. 真机小红书已通过单图上传、标题正文填入与表单回读；用户检查当前测试稿后决定保留/删除，手动发布与发布回执仍由用户操作。
 3. 如需 P2：另行评审更多平台原生适配、云同步/团队、图片持久化；继续坚持最小权限与用户手势确认。

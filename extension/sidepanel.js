@@ -784,6 +784,22 @@ function buildPendingCard(t) {
       label.append(document.createTextNode('我已人工核对远端账号与完整正文'));
       button(d, '保存人工回执', () => send({type: 'receipt', id: t.id, url: url.value, account: t.account, attested: att.checked}));
     }
+    if (t.xhs?.attempt && t.status === 'submission_unknown' && !t.restoreConflict && !local.reconcileUploadedNode) {
+      const d = el('details', undefined, card);
+      d.className = 'inline-details';
+      local.reconcileUploadedNode = d;
+      el('summary', '现场核对后归档留证并解除账号锁', d);
+      el('p', '仅在确认没有产生发布记录后使用：原任务、媒体基线、回执与日志会完整归档留证，不可再重发。', d).className = 'hint';
+      const note = el('textarea', undefined, d);
+      note.rows = 2;
+      note.setAttribute('aria-label', '现场核对依据');
+      note.placeholder = '例如：已在笔记管理页核对，无此稿，且未点击发布';
+      const label = el('label', undefined, d);
+      const att = el('input', undefined, label);
+      att.type = 'checkbox';
+      label.append(document.createTextNode('我已在目标账号笔记管理页核对：没有该稿的发布记录，且未点击发布'));
+      button(d, '归档留证并解除账号锁', () => send({type: 'reconcile_uploaded', id: t.id, account: t.account, attested: att.checked, note: note.value}));
+    }
     if (!t.xhs?.attempt && !t.restoreConflict) {
       if (local.reconcileNode) card.append(local.reconcileNode);
       else {
@@ -850,6 +866,7 @@ function buildHistoryCard(t) {
   meta.className = 'history-meta';
   if (t.receipt) el('p', `人工记录，未远端核验：${t.receipt.url}`, card).className = 'history-meta';
   if (t.conflictResolution) el('p', `冲突处理：${CHOICE_NAMES[t.conflictResolution.choice] ?? t.conflictResolution.choice} · 保留 ${t.conflictResolution.records?.length ?? 0} 条原始记录${t.conflictResolution.note ? ` · 依据：${t.conflictResolution.note}` : ''}`, card).className = 'history-meta';
+  if (t.reconciliation) el('p', `现场核对归档（不重发）：${t.reconciliation.note}`, card).className = 'history-meta';
   if (t.note) el('p', `备注：${t.note}`, card).className = 'history-meta';
   if (t.tags?.length) {
     const tags = el('div', undefined, card);
@@ -1134,7 +1151,7 @@ function renderHealth(health) {
       el('b', String(value), cell);
       cell.append(` ${label}`);
     }
-    if (tab.page === 'editor') el('p', tab.editorEmpty ? '编辑器为空白，可进入预览与确认流程' : '编辑器已有内容，禁止覆盖旧稿', card).className = `health-line${tab.editorEmpty ? '' : ' is-bad'}`;
+    if (tab.page === 'editor') el('p', tab.editorEmpty ? ((tab.selectorHits?.title ?? 0) === 0 ? '空页已就绪：标题与正文编辑区将在首次上传图片后加载，可进入预览与确认流程' : '编辑器为空白，可进入预览与确认流程') : '编辑器已有内容，禁止覆盖旧稿', card).className = `health-line${tab.editorEmpty ? '' : ' is-bad'}`;
     if (tab.error) el('p', `${tab.error} [${tab.code ?? 'PAGE_CHANGED'}]`, card).className = 'health-line is-bad';
     for (const w of tab.warnings ?? []) el('p', `${w.message} [${w.code}]`, card).className = `health-line${w.code === 'INFO' ? '' : ' is-bad'}`;
     el('p', tab.url, card).className = 'health-url';

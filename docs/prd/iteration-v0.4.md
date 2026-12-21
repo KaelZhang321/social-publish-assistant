@@ -340,7 +340,7 @@ Orca（多 agent 工作台/CLI，支持 `--json` 脚本化与 MCP）与 OpenCode
 5. 恢复冲突一键处理：未勾选声明/账号不符/依据不足/回执 URL 非法均拒绝；`draft` 清除旧回执/attempt 并 `revision+1`，`published` 仅生成人工回执，`archive` 移入归档且保留 `restoreConflict` 与审计记录；直接 `reconcile/receipt/write` 对冲突记录仍拒绝 → Node + 浏览器测试覆盖。
 6. 归档与发布记录：筛选/搜索/分页（30→加载更多）/备注标签不改变可发送性；归档仍参与精确去重 → 浏览器测试覆盖。
 7. UI：320px 四视图无横向溢出；键盘完成 新建→确认→回执→未知；小红书 fixture 填表→预览→确认→回读→焦点保持；增量渲染下未变化卡片节点不被重建 → 三套浏览器 smoke 覆盖。
-8. 商店材料：`docs/privacy.html` 隐私政策页、权限说明与代码一致、截图与真实 UI 一致 → v0.5.0 已生成 `store/icon-128.png`、3 张 1280×800 截图与 `store/listing.md`；`docs/privacy.html` 仍待部署到公网，商店提交由用户操作。
+8. 商店材料：`docs/privacy.html` 隐私政策页、权限说明与代码一致、截图与真实 UI 一致 → v0.5.0 已生成 `store/icon-128.png`、3 张 1280×800 截图与 `store/listing.md`；`docs/privacy.html` 已在 v0.5.0 部署到 GitHub Pages，商店提交由用户操作。
 
 ---
 

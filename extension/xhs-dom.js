@@ -27,8 +27,9 @@ export async function xhsDOM(command) {
    const match=label?.match(/^(?:小红书号|账号ID|用户ID)\s*[:：]\s*([A-Za-z0-9_-]{1,80})$/);
    if(nickname)identity={nickname,stableId:match?match[1].toLowerCase():null};
   }catch{}
-  const editorHasContent=editorPath&&(all('input[placeholder*="标题"]').some(e=>readInput(e).trim())||all('.tiptap[contenteditable="true"], .ql-editor[contenteditable="true"], textarea.d-text').some(e=>readInput(e).trim())||all('.img-container img, .image-preview img, .upload-preview img').length>0||[...document.querySelectorAll('input[type="file"]')].some(e=>e.files?.length));
-  return {url:location.href,origin:url.origin,path:url.pathname,page:editorPath?'editor':managerPath?'manager':'unsupported',supported:editorPath||managerPath,adapterVersion:'xhs-dom-1',riskPrompt:riskHits.length>0,riskSelectors:riskHits,loginPrompt:count('.login-container')>0,identity,bindingRequired:identity?.stableId?null:'explicit_personal_binding_required',editorEmpty:editorPath?!editorHasContent:null,editorContent:editorPath?editorHasContent:null,unknownParams:editorPath?[...url.searchParams.keys()].filter(k=>!['target','from'].includes(k)):[],selectorHits:{title:count('input[placeholder*="标题"]'),body:count('.tiptap[contenteditable="true"], .ql-editor[contenteditable="true"], textarea.d-text'),image:count('.img-container img, .image-preview img, .upload-preview img'),file:count('input[type="file"]'),managerCards:count('.note-item, .note-card')}};
+  const previewSelector='.img.preview, .img-container img, .upload-preview img';
+  const editorHasContent=editorPath&&(all('input[placeholder*="标题"]').some(e=>readInput(e).trim())||all('.tiptap[contenteditable="true"], .ql-editor[contenteditable="true"], textarea.d-text').some(e=>readInput(e).trim())||all(previewSelector).length>0||[...document.querySelectorAll('input[type="file"]')].some(e=>e.files?.length));
+  return {url:location.href,origin:url.origin,path:url.pathname,page:editorPath?'editor':managerPath?'manager':'unsupported',supported:editorPath||managerPath,adapterVersion:'xhs-dom-2',editorLazy:editorPath&&!editorHasContent,riskPrompt:riskHits.length>0,riskSelectors:riskHits,loginPrompt:count('.login-container')>0,identity,bindingRequired:identity?.stableId?null:'explicit_personal_binding_required',editorEmpty:editorPath?!editorHasContent:null,editorContent:editorPath?editorHasContent:null,unknownParams:editorPath?[...url.searchParams.keys()].filter(k=>!['target','from'].includes(k)):[],selectorHits:{title:count('input[placeholder*="标题"]'),body:count('.tiptap[contenteditable="true"], .ql-editor[contenteditable="true"], textarea.d-text'),image:count(previewSelector),file:count('input[type="file"]'),managerCards:count('.note-item, .note-card')}};
  }
  if(all('.captcha, .captcha-container, .risk-warning, .verify-dialog, .login-container').length)fail('平台要求本人登录、验证或处理风险提示，操作已停止');
  const one=selector=>{const items=all(selector);if(items.length!==1)fail(`页面结构不唯一或不可见：${selector}`);return items[0];};
@@ -50,7 +51,7 @@ export async function xhsDOM(command) {
  if(editorPath&&[...url.searchParams.keys()].some(k=>!['target','from'].includes(k)))fail('未知页面参数或已有稿件，拒绝操作');
  const titleSelector='input[placeholder*="标题"]';
  const bodySelector='.tiptap[contenteditable="true"], .ql-editor[contenteditable="true"], textarea.d-text';
- const imageSelector='.img-container img, .image-preview img, .upload-preview img';
+ const imageSelector='.img.preview, .img-container img, .upload-preview img';
  const readText=e=>e instanceof HTMLInputElement||e instanceof HTMLTextAreaElement?e.value:e.innerText;
  const normalize=s=>s.replace(/\r\n/g,'\n').replace(/\n$/,'');
  const snapshot=()=>({title:readText(one(titleSelector)),body:normalize(readText(one(bodySelector))),images:all(imageSelector).map(e=>({src:e.currentSrc||e.src,loaded:e.complete&&e.naturalWidth>0}))});
@@ -110,8 +111,12 @@ const validBaseline=b=>{
  else fail('上传媒体基线模式无效');
 };
 const assertMedia=baseline=>{
- const files=fileControl().files;
- if(files.length!==1||!sameFile(baseline.file,files[0]))fail('上传文件已变化，禁止继续写入');
+ // Real Creator Center removes or clears the upload input once the image enters the editor. Verify it only while it still carries a file; the preview pixels/dimensions remain the binding evidence.
+ const controls=[...document.querySelectorAll('input[type="file"]')].filter(e=>!e.disabled&&(!e.accept||/image|png|jpg|jpeg/i.test(e.accept)));
+ // Real Creator Center can mount a second identical image input after the first upload. Empty duplicate controls are inert; only populated controls carry file identity evidence.
+ const populated=controls.filter(e=>e.files&&e.files.length);
+ if(populated.length>1)fail('单图上传控件状态异常，禁止写入');
+ if(populated.length===1&&(populated[0].files.length!==1||!sameFile(baseline.file,populated[0].files[0])))fail('上传文件已变化，禁止继续写入');
  const images=all(imageSelector);
  if(images.length!==1)fail('单图状态已变化，禁止写入');
  const img=images[0];if(!img.complete||!img.naturalWidth)fail('单图状态已变化，禁止写入');
@@ -135,12 +140,12 @@ if(command.phase==='upload'){
  const baseline={v:MEDIA_BASELINE_VERSION,url:location.href,identity:{nickname:account.nickname,stableId:account.stableId},mode:'pixel',fingerprint:expected.fingerprint,width,height,file:fileFingerprint(file)};
  const transfer=new DataTransfer();transfer.items.add(file);
  // No await between this final synchronous guard and the first page mutation.
- assertBound();noExisting();one(titleSelector);one(bodySelector);const input=fileControl();
+ // Real Creator Center renders title/body lazily after the first image upload; require only the upload control before writing.
+ assertBound();noExisting();const input=fileControl();
  sideEffectsPossible=true;input.files=transfer.files;input.dispatchEvent(new Event('change',{bubbles:true}));
  const until=Date.now()+15000;
  for(;;){
-  assertBound();blankText();const control=fileControl();
-  if(control.files.length!==1||!sameFile(baseline.file,control.files[0]))fail('上传文件已变化，禁止继续写入');
+  assertBound();blankText();
   if(all('.upload-error, .error-message').length)fail('平台报告上传失败；不重试');
   const images=all(imageSelector);
   if(images.length>1)fail('单图状态已变化，禁止写入');
@@ -152,18 +157,23 @@ if(command.phase==='upload'){
   if(Date.now()>=until)fail('上传或编辑器等待超时，结果未知；不重试');
   await new Promise(r=>setTimeout(r,150));
  }
- assertBound();blankText();fileControl();assertMedia(baseline);
+ assertBound();blankText();assertMedia(baseline);
  return {stage:'uploaded_not_submitted',baseline};
 }
 const baseline=requestedBaseline;
 if(baseline.mode==='pixel'&&baseline.fingerprint!==expected.fingerprint)fail('上传媒体基线与本次授权图片不一致，停止写入');
 if(baseline.mode!=='pixel'&&(baseline.file.size!==bytes.length||baseline.file.type!==image.type||baseline.width!==width||baseline.height!==height))fail('上传媒体基线与本次授权图片不一致，停止写入');
 const assertUploaded=()=>assertMedia(baseline);
-assertBound();blankText();fileControl();assertUploaded();
+assertBound();blankText();assertUploaded();
 const write=(element,value)=>{
- if(element instanceof HTMLInputElement||element instanceof HTMLTextAreaElement){Object.getOwnPropertyDescriptor(element instanceof HTMLInputElement?HTMLInputElement.prototype:HTMLTextAreaElement.prototype,'value').set.call(element,value);}
- else {element.replaceChildren();value.split('\n').forEach((line,i)=>{if(i)element.append(document.createElement('br'));element.append(document.createTextNode(line));});}
- element.dispatchEvent(new Event('input',{bubbles:true}));element.dispatchEvent(new Event('change',{bubbles:true}));
+ if(element instanceof HTMLInputElement||element instanceof HTMLTextAreaElement){Object.getOwnPropertyDescriptor(element instanceof HTMLInputElement?HTMLInputElement.prototype:HTMLTextAreaElement.prototype,'value').set.call(element,value);element.dispatchEvent(new Event('input',{bubbles:true}));element.dispatchEvent(new Event('change',{bubbles:true}));}
+ else {
+  // Real Creator Center uses a tiptap/ProseMirror contenteditable; it only syncs state from beforeinput/input, so insert through the editing command instead of replacing DOM children.
+  element.focus();
+  const selection=window.getSelection(),range=document.createRange();range.selectNodeContents(element);selection.removeAllRanges();selection.addRange(range);
+  if(!document.execCommand('insertText',false,value)){element.replaceChildren();value.split('\n').forEach((line,i)=>{if(i)element.append(document.createElement('br'));element.append(document.createTextNode(line));});element.dispatchEvent(new Event('input',{bubbles:true}));}
+  element.dispatchEvent(new Event('change',{bubbles:true}));
+ }
 };
 assertBound();blankText();assertUploaded();const titleInput=one(titleSelector);
 sideEffectsPossible=true;write(titleInput,command.title);
