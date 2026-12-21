@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>社媒发布助手</title><link rel="stylesheet" href="style.css"></head>
+<body><h1>社媒发布助手</h1><p class="notice">仅本地队列。不自动发帖、不登录、不读取网页。请自行粘贴与提交。回执均为用户记录，未远端核验。</p>
+<p id="message" role="status" aria-live="polite"></p>
+<details open><summary>新建 / 编辑稿件</summary><form id="task-form">
+<label>平台<select id="platform"><option value="x">X</option><option value="weibo">微博</option><option value="xhs">小红书</option><option value="wechat">公众号</option><option value="substack">Substack</option></select></label>
+<label>账号标识<input id="account" required maxlength="80" placeholder="handle / 数字 UID / publication 子域名"></label>
+<label>标题<input id="title" maxlength="200"></label><label>正文<textarea id="body" required maxlength="20000" rows="7"></textarea></label>
+<button type="submit" id="save">保存为草稿</button><button type="button" id="cancel">取消编辑</button></form>
+<label>导入 JSON（最多 500 KB / 100 项）<input id="import" type="file" accept=".json,application/json"></label><p>JSON 格式：[{platform, account, title, body}]。请只导入可信文件，不存密码或令牌。</p></details>
+<div class="toolbar"><button id="refresh">刷新队列</button><button id="export">导出本地队列备份</button></div>
+<p>备份可能包含私稿，仅保存在你选择的位置。备份用于审计，不可直接重导入恢复。</p><section id="tasks" aria-label="任务队列"></section>
+<script type="module" src="sidepanel.js"></script></body></html>

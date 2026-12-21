@@ -1,0 +1,7 @@
+[
+  {"platform":"x","account":"demo_account","title":"","body":"Synthetic example only. Review, copy and publish manually if appropriate."},
+  {"platform":"weibo","account":"123456789","title":"","body":"这是合成演示稿，不是真实账号。请勿直接发布。"},
+  {"platform":"xhs","account":"demo_creator","title":"合成演示标题","body":"这是本地队列示例。请使用你自己的账号标识；不含真实内容。"},
+  {"platform":"wechat","account":"demo_wechat","title":"公众号合成示例","body":"仅展示任务格式，没有接通公众号 API。"},
+  {"platform":"substack","account":"demo-letter","title":"Synthetic newsletter example","body":"Only a local task format, not an API integration."}
+]
