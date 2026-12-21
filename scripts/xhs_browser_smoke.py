@@ -37,7 +37,16 @@ def run():
     def call(m,ok=True):
      r=panel.evaluate('(m)=>chrome.runtime.sendMessage(m)',m);assert r['ok']==ok,r;return r
     page=ctx.new_page();page.goto(URL)
-    panel.get_by_role('button',name='设置',exact=True).click();panel.get_by_role('button',name='连接小红书',exact=True).click()
+    panel.get_by_role('button',name='设置',exact=True).click()
+    # v0.5: read-only adapter health check against the real fixture editor page.
+    panel.locator('#health-check').click()
+    panel.locator('#health-result .health-tab').wait_for()
+    health_text=panel.locator('#health-result').text_content()
+    assert '适配器 xhs-dom-1' in health_text and '图文编辑页' in health_text and '只读检查完成' in health_text, health_text
+    assert panel.locator('#health-result .health-warning').count()==0, health_text
+    assert panel.locator('#health-result .health-cell.is-ok').count()>=3, health_text
+    health=call({'type':'xhs_health'})['health']; assert health['readOnly'] is True and health['permission'] is True and health['tabs'][0]['page']=='editor'
+    panel.get_by_role('button',name='连接小红书',exact=True).click()
     panel.get_by_text('我确认当前页面是我要使用的账号',exact=True).wait_for()
     panel.get_by_role('button',name='保存账号确认',exact=True).click();assert not call({'type':'list'})['state']['profiles']
     panel.get_by_text('我确认当前页面是我要使用的账号',exact=True).check();panel.get_by_role('button',name='保存账号确认',exact=True).click()
@@ -177,6 +186,6 @@ def run():
     panel.reload();panel.wait_for_selector('article');assert panel.locator('article input[type=file]').evaluate_all('(nodes)=>nodes.every(e=>e.files.length===0)')
     panel.set_viewport_size({'width':320,'height':700});assert panel.evaluate('document.documentElement.scrollWidth<=innerWidth')
     assert not errors,errors
-    print(json.dumps({'result':'PASS','browser':worker.evaluate("navigator.userAgent.match(/Chrome\\/([0-9.]+)/)?.[1]"),'production_permission_prompt_tested':False,'fixture_pregrant':'exact original optional origin, byte-identical JS','checks':['explicit personal confirmation required','automatic UUID no numeric ID','unique safe page auto-selected','one-screen image/full text/account preview','real fixture PNG upload and readback','keyboard Enter restores same-task focus and live status','exact bound tab activated no new page','closed or changed bound tab refused','cross-panel A to B preview invalidation zero upload with FileList preserved','duplicate UUID stable-ID profiles permit only one queued attempt','no repeat upload','nonpublication cannot unlock editor attempt','same profile reused next draft','multiple pages require explicit selection','account change stops before write','browser session reattestation','global test pause blocks ordinary XHS fill and Weibo handoff while inspect allowed','explicit review resumes without clearing unknown task lock','reload requires image reselection','320px layout','zero page errors'],'fixture_https_only':hits},ensure_ascii=False))
+    print(json.dumps({'result':'PASS','browser':worker.evaluate("navigator.userAgent.match(/Chrome\\/([0-9.]+)/)?.[1]"),'production_permission_prompt_tested':False,'fixture_pregrant':'exact original optional origin, byte-identical JS','checks':['read-only adapter health check on real fixture editor','explicit personal confirmation required','automatic UUID no numeric ID','unique safe page auto-selected','one-screen image/full text/account preview','real fixture PNG upload and readback','keyboard Enter restores same-task focus and live status','exact bound tab activated no new page','closed or changed bound tab refused','cross-panel A to B preview invalidation zero upload with FileList preserved','duplicate UUID stable-ID profiles permit only one queued attempt','no repeat upload','nonpublication cannot unlock editor attempt','same profile reused next draft','multiple pages require explicit selection','account change stops before write','browser session reattestation','global test pause blocks ordinary XHS fill and Weibo handoff while inspect allowed','explicit review resumes without clearing unknown task lock','reload requires image reselection','320px layout','zero page errors'],'fixture_https_only':hits},ensure_ascii=False))
    finally:ctx.close()
 if __name__=='__main__':run()

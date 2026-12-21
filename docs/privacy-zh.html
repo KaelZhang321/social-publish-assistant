@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>隐私政策 · 社媒发布助手</title>
+<meta name="description" content="社媒发布助手 Chrome 扩展隐私政策：全部数据保存在本地，不收集、不上传、不出售。">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><a class="brand" href="zh.html">社媒发布助手 <span>隐私政策</span></a><nav><a href="zh.html">首页</a><a href="https://github.com/KaelZhang321/social-publish-assistant">源码</a><a class="lang-switch" href="privacy.html" lang="en">English</a></nav></header>
+<main id="main">
+<section class="intro"><div><p class="eyebrow">更新日期：2026-12-21</p><h1>数据留在你的电脑里。</h1><p class="lead">社媒发布助手（Social Publish Assistant）是本地 Chrome MV3 扩展。它不提供账号系统、不连接开发者服务器、不收集遥测、不出售或共享任何用户数据。</p></div></section>
+
+<section><h2>1. 单一用途</h2><p>本扩展用于个人创作者在本地整理待发布稿件、按平台规则预检、通过人工操作完成多平台交接，并在小红书创作中心由用户本人确认后执行“只填入、不提交”的辅助填表与只读状态核对。扩展不会自动提交或发布内容。</p></section>
+
+<section><h2>2. 本地处理的数据</h2><ul>
+<li><strong>稿件数据</strong>：你在侧栏新建或导入的标题、正文、标签、备注、平台账号/handle；小红书任务还会保存临时图片摘要、类型、尺寸与大小元数据（<strong>不保存图片二进制</strong>）。</li>
+<li><strong>账号确认信息</strong>：小红书账号昵称、可选页面可见稳定 ID、本地别名、确认时间与本地登录上下文标识（随机 UUID，保存在浏览器会话存储）。不保存密码、Cookie 或登录凭据。</li>
+<li><strong>执行与核对记录</strong>：任务状态、执行阶段、表单回读、你在管理页看到并由你触发的只读观察、你手动保存的人工回执链接与冲突审计记录。</li>
+<li><strong>设置与备份</strong>：测试模式标记、任务包提案、用户主动导出的备份/结果包/诊断文件、归档摘要（不含正文）与冲突审计包（含双方原始记录与回执链接）。</li>
+</ul><p>上述数据保存在浏览器本地存储（<code>chrome.storage.local</code> / <code>chrome.storage.session</code>），不会由扩展上传。</p></section>
+
+<section><h2>3. 权限与用途</h2><div class="table-wrap" tabindex="0"><table><thead><tr><th>权限</th><th>用途</th><th>不会做什么</th></tr></thead><tbody>
+<tr><th>storage</th><td>保存本地稿件队列、账号确认、归档、提案与设置</td><td>不上传或同步到服务器</td></tr>
+<tr><th>sidePanel</th><td>在浏览器侧栏显示工作台界面</td><td>不注入网页</td></tr>
+<tr><th>clipboardWrite</th><td>仅在你点击“复制正文/复制标题”时写入系统剪贴板</td><td>不读取剪贴板</td></tr>
+<tr><th>scripting</th><td>仅在你主动授权并点击只读健康检查/填入/回读后，在小红书创作中心顶层页面隔离世界执行固定函数</td><td>不执行远程代码、不注入其他网站、不读取其他标签页</td></tr>
+<tr><th>nativeMessaging</th><td>仅连接固定本地宿主 <code>com.kael.social_publish_assistant</code>，接收本机 AI 工具（如 Orca/OpenCode）提交的待确认任务包与读取脱敏摘要</td><td>不连接网络、不启动任意程序、不开放端口；宿主清单需你本机手动安装</td></tr>
+<tr><th>可选站点权限 <code>https://creator.xiaohongshu.com/*</code></th><td>仅由你点击“连接小红书”时请求；用于读取当前已打开页面账号/表单、执行只读适配健康检查、实验性填入与回读</td><td>不默认授予；不读取 Cookie/密码；不自动持续轮询</td></tr>
+</tbody></table></div></section>
+
+<section><h2>4. 网络与第三方共享</h2><p>扩展的页面安全策略设置 <code>connect-src 'none'</code>，不发起远程请求，不加载远程代码，不含统计、广告或第三方 SDK。没有数据出售、共享或转让。平台自身网页在你登录使用时的数据处理适用该平台自己的隐私政策。</p></section>
+
+<section><h2>5. Chrome Web Store 有限使用声明</h2><p>本扩展对用户数据的处理仅用于上述单一用途所必需的功能；不将数据用于广告、信用评估或与用途无关的目的；不向第三方出售或转移用户数据（法律要求除外）；不对用户数据做与用途无关的人工读取。若未来数据实践发生变化，会更新本政策并在扩展更新说明中告知。</p></section>
+
+<section><h2>6. 导出、备份与删除</h2><p>“导出可恢复备份”“导出完整结果包”“导出脱敏诊断”“导出摘要 JSON/CSV”“导出冲突审计包”由你主动点击并在本地下载；备份、完整结果包、摘要与冲突审计包含私稿、账号或回执链接，请自行保管。归档摘要不含正文；冲突审计包含冲突双方原始记录与回执链接。你可以在侧栏发布记录中归档记录（不删除回执），或通过 Chrome 扩展管理页移除扩展/清除扩展数据来删除全部本地数据；本扩展没有云端副本。</p></section>
+
+<section><h2>7. 安全边界</h2><p><code>chrome.storage.local</code> 不是加密保险箱；能访问你系统用户账户的本机进程可读取本地数据与本地桥令牌。图片二进制只在侧栏内存中缓存，浏览器重启后需要重新选择。人工回执明确标记为“用户记录、未远端核验”。</p></section>
+
+<section><h2>8. 联系方式与更新</h2><p>问题与隐私咨询请通过项目仓库 Issue 反馈：<a href="https://github.com/KaelZhang321/social-publish-assistant/issues">github.com/KaelZhang321/social-publish-assistant/issues</a>。本政策更新日期：2026-12-21（适用于 v0.5.0 及之后版本，除非另有说明）。</p></section>
+</main>
+<footer>社媒发布助手 · 原创 MIT · 平台名称与商标归各自权利人，无隶属关系。</footer>
+</body>
+</html>

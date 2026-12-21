@@ -1,20 +1,235 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>社媒发布助手</title><link rel="stylesheet" href="style.css"></head><body>
-<h1>社媒发布助手 <small>0.3.0</small></h1><p class="notice">小红书单图填入实验中；其他平台人工交接。不自动发布。</p>
-<nav aria-label="工作台"><button data-view="pending">待发布</button><button data-view="new">新建稿件</button><button data-view="history">发布记录</button><button data-view="settings">设置</button></nav>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>社媒发布助手</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="app-header">
+  <div class="title-row">
+    <div class="brand-lockup">
+      <h1>社媒发布助手 <small>0.5.0</small></h1>
+      <p class="brand-sub">LOCAL-FIRST PUBLISHING DESK</p>
+    </div>
+    <button id="theme-toggle" class="icon-btn" type="button" aria-label="切换深浅主题" title="切换深浅主题">◐</button>
+  </div>
+  <p class="notice">小红书单图填入实验中；其他平台人工交接。不自动发布。</p>
+  <div id="overview" class="overview" aria-label="队列概览"></div>
+  <nav class="tabs" aria-label="工作台">
+    <button type="button" data-view="pending">待发布</button>
+    <button type="button" data-view="new">新建稿件</button>
+    <button type="button" data-view="history">发布记录</button>
+    <button type="button" data-view="settings">设置</button>
+  </nav>
+</header>
+
 <p id="message" role="status" aria-live="polite"></p>
-<section id="new" hidden><h2>新建 / 编辑稿件</h2><form id="task-form">
-<label>平台<select id="platform"><option value="xhs">小红书 · 实验中</option><option value="x">X · 人工</option><option value="weibo">微博 · 人工</option><option value="wechat">公众号 · 人工</option><option value="substack">Substack · 人工草稿</option></select></label>
-<label id="profile-label">常用账号<select id="profile"></select></label><label id="account-label" hidden>平台账号<input id="account" maxlength="80" placeholder="handle / 数字 UID / publication 子域名"></label>
-<label>标题<input id="title" maxlength="200"></label><label>正文<textarea id="body" required maxlength="20000" rows="7"></textarea></label><p id="budget" aria-live="polite"></p>
-<label><input id="test-mode" type="checkbox">测试模式：单平台单任务，得到结果即暂停；测试帖由本人处理</label>
-<button id="save" type="submit">保存为草稿</button><button id="cancel" type="button">取消编辑</button></form></section>
-<section id="pending"><h2>待发布</h2><label>平台筛选<select id="filter"><option value="">全部</option><option value="xhs">小红书</option><option value="x">X</option><option value="weibo">微博</option><option value="wechat">公众号</option><option value="substack">Substack</option></select></label><button id="refresh">刷新队列</button></section>
-<section id="history" hidden><h2>发布记录</h2><p>人工声明、平台页面状态、全文核对、公开可见分别记录。归档不删除回执。</p></section>
-<section id="tasks" aria-label="任务队列"></section>
-<section id="settings" hidden><h2>账号与权限</h2><p>仅访问小红书创作中心，用于读取账号、填图文和回读。不读取密码或 Cookie。权限与账号确认、逐篇确认相互独立。</p>
-<button id="connect">连接小红书</button><button id="open-creator">打开创作中心</button><div id="onboarding"></div><div id="profiles"></div>
-<h2>能力与迁移</h2><p>小红书 0.3.0：单图填入、表单回读、管理页观察，隔离 fixture 已测，真机实验中。X / 微博 / 公众号 / Substack：预检复制和人工回执，本地已测；平台自动提交未支持。Substack 默认草稿意图。</p><p>旧桥须保持停用，勿同时填稿。只有新插件独立填表、本人发布、精确 ID 回读及工作流验收通过且你同意后，才可手动移除旧桥。本次未达真机迁移门禁。</p>
-<h2>容量与备份</h2><p id="capacity"></p><button id="export">导出可恢复备份（包含私稿）</button><label>恢复版本化备份（保留回执与未知锁）<input id="restore" type="file" accept="application/json,.json"></label><label>导入新稿 JSON（不用于恢复历史状态）<input id="import" type="file" accept="application/json,.json"></label><button id="test-resume">本人已处理测试帖，恢复下一次测试</button>
-<details><summary>高级诊断</summary><p>默认仅导出版本、阶段、错误码和适配健康，无账号、正文、URL 或图片。备份则含完整私稿，请自行保管。</p><button id="diagnostic">导出脱敏诊断</button></details></section>
-<script type="module" src="sidepanel.js"></script></body></html>
+
+<main>
+<section id="new" class="view" hidden>
+  <div class="section-head"><h2>新建 / 编辑稿件</h2></div>
+  <form id="task-form" class="form-card">
+    <label>平台
+      <select id="platform">
+        <option value="xhs">小红书 · 实验中</option>
+        <option value="x">X · 人工</option>
+        <option value="weibo">微博 · 人工</option>
+        <option value="wechat">公众号 · 人工</option>
+        <option value="substack">Substack · 人工草稿</option>
+      </select>
+    </label>
+    <div id="rule-card" class="rule-card" aria-live="polite"></div>
+    <label id="profile-label">常用账号<select id="profile"></select></label>
+    <label id="account-label" hidden>平台账号<input id="account" maxlength="80" placeholder="handle / 数字 UID / publication 子域名"></label>
+    <label>标题<input id="title" maxlength="200"></label>
+    <label>正文<textarea id="body" required maxlength="20000" rows="7"></textarea></label>
+    <p id="budget" class="budget" aria-live="polite"></p>
+    <label class="check-row"><input id="test-mode" type="checkbox">测试模式：单平台单任务，得到结果即暂停；测试帖由本人处理</label>
+    <div class="action-row">
+      <button id="save" type="submit" class="btn-primary" data-primary="true">保存为草稿</button>
+      <button id="cancel" type="button">取消编辑</button>
+    </div>
+  </form>
+</section>
+
+<section id="pending" class="view">
+  <div class="section-head">
+    <h2>待发布</h2>
+    <div class="toolbar">
+      <label class="inline-label">平台筛选
+        <select id="filter">
+          <option value="">全部</option>
+          <option value="xhs">小红书</option>
+          <option value="x">X</option>
+          <option value="weibo">微博</option>
+          <option value="wechat">公众号</option>
+          <option value="substack">Substack</option>
+        </select>
+      </label>
+      <button id="refresh" type="button">刷新队列</button>
+    </div>
+  </div>
+  <div id="proposals" class="proposals" aria-label="AI 待确认任务包"></div>
+  <div class="package-import-bar">
+    <label class="file-label">导入任务包（JSON + 可选图片）
+      <input id="package-import" type="file" multiple accept="application/json,.json,image/png,image/jpeg">
+    </label>
+  </div>
+</section>
+
+<section id="history" class="view" hidden>
+  <div class="section-head">
+    <h2>发布记录</h2>
+    <div class="action-row export-row">
+      <button id="export-archive-json" type="button">导出摘要 JSON</button>
+      <button id="export-archive-csv" type="button">导出 CSV</button>
+    </div>
+    <p class="hint">人工声明、平台页面状态、全文核对、公开可见分别记录。归档不删除回执；摘要导出不含正文。</p>
+  </div>
+  <div class="filters-card">
+    <label class="inline-label">平台
+      <select id="history-platform">
+        <option value="">全部</option>
+        <option value="xhs">小红书</option>
+        <option value="x">X</option>
+        <option value="weibo">微博</option>
+        <option value="wechat">公众号</option>
+        <option value="substack">Substack</option>
+      </select>
+    </label>
+    <label class="inline-label">状态
+      <select id="history-status">
+        <option value="">全部</option>
+        <option value="published_recorded">已记录发布</option>
+        <option value="submission_unknown">结果未知（归档）</option>
+      </select>
+    </label>
+    <label class="inline-label">关键词
+      <input id="history-query" type="search" placeholder="标题、正文、账号、备注">
+    </label>
+    <div class="date-row">
+      <label class="inline-label">从
+        <input id="history-from" type="date">
+      </label>
+      <label class="inline-label">到
+        <input id="history-to" type="date">
+      </label>
+    </div>
+    <p id="history-count" class="hint" aria-live="polite"></p>
+  </div>
+</section>
+
+<section id="tasks" aria-label="任务队列">
+  <p class="empty" id="empty-state">暂无任务。先在设置确认账号，再新建稿件。</p>
+  <div id="task-groups">
+    <section class="task-group" data-group="attention">
+      <h2 class="group-title">需要你处理 <span class="count" id="count-attention">0</span></h2>
+      <div class="task-list" id="group-attention"></div>
+    </section>
+    <section class="task-group" data-group="active">
+      <h2 class="group-title">进行中 <span class="count" id="count-active">0</span></h2>
+      <div class="task-list" id="group-active"></div>
+    </section>
+    <section class="task-group" data-group="draft">
+      <h2 class="group-title">草稿 <span class="count" id="count-draft">0</span></h2>
+      <div class="task-list" id="group-draft"></div>
+    </section>
+  </div>
+  <div id="history-list-wrap" hidden>
+    <p class="empty" id="history-empty" hidden>没有符合条件的发布记录。</p>
+    <div id="history-list" class="task-list"></div>
+    <button id="history-more" type="button" hidden>加载更多</button>
+  </div>
+</section>
+
+<section id="settings" class="view" hidden>
+  <div class="settings-card">
+    <h2>账号与权限</h2>
+    <p class="hint">仅访问小红书创作中心，用于读取账号、填图文和回读。不读取密码或 Cookie。权限与账号确认、逐篇确认相互独立。可调整账号顺序；仅未被任何任务或归档引用的配置可以删除。</p>
+    <div class="action-row">
+      <button id="connect" type="button" class="btn-primary">连接小红书</button>
+      <button id="open-creator" type="button">打开创作中心</button>
+    </div>
+    <div id="onboarding"></div>
+    <div id="profiles"></div>
+  </div>
+
+  <div class="settings-card">
+    <h2>适配健康（只读）</h2>
+    <p class="hint">检查已打开的小红书创作中心标签页：页面类型、登录/风险提示、选择器命中数、绑定要求与适配器版本。不点击、不输入、不轮询；发现异常只提示，不会自动修复或绕过。</p>
+    <div class="action-row">
+      <button id="health-check" type="button" class="btn-primary">检查当前页面</button>
+    </div>
+    <div id="health-result" class="health-result" aria-live="polite"></div>
+    <details class="inline-details">
+      <summary>错误码统一表（UI 与结果包共用）</summary>
+      <div id="error-code-table" class="code-table"></div>
+    </details>
+  </div>
+
+  <div class="settings-card">
+    <h2>本地 AI 桥（Orca / OpenCode / MCP）</h2>
+    <p class="hint">本地桥通过 Chrome 原生消息与仅当前用户可访问的 Unix Socket 通信，不开放网络端口。AI 只能提交待确认任务包与读取脱敏摘要；导入草稿、确认、填入、回执、恢复仍必须由你在侧栏点击。</p>
+    <p id="bridge-status" class="bridge-status" role="status">正在检查本地桥…</p>
+    <div class="action-row">
+      <button id="bridge-reconnect" type="button">重新连接本地桥</button>
+    </div>
+    <details class="inline-details">
+      <summary>安装、CLI 与 MCP 用法</summary>
+      <pre class="code-block">python3 scripts/install_native_host.py
+node tools/spa-task.mjs ping
+node tools/spa-task.mjs build drafts.json --out package.json --tool opencode
+node tools/spa-task.mjs propose package.json
+node tools/spa-task.mjs summary
+node tools/spa-mcp.mjs   # 只读 / 提案型 MCP stdio 服务</pre>
+      <p class="hint">含图片的任务包请由本人在“待发布”点击“导入任务包”并同时选择 JSON 与图片文件；桥接与 MCP 提案仅支持纯文案包。</p>
+    </details>
+  </div>
+
+  <div class="settings-card">
+    <h2>平台能力</h2>
+    <div id="platform-rules" class="rules-grid"></div>
+  </div>
+
+  <div class="settings-card">
+    <h2>版本与迁移</h2>
+    <p class="hint">0.5.0：新增适配健康只读检查与错误码统一表、回执即时预检、恢复前预检摘要、账号排序/删除、归档摘要 JSON/CSV 与独立冲突审计包，并提供只读/提案型 MCP 封装。本地数据 schema 仍为 v4，原 v1/v3 迁移备份继续保留。</p>
+    <p class="hint">旧桥须保持停用，勿同时填稿。只有新插件独立填表、本人发布、精确 ID 回读及工作流验收通过且你同意后，才可手动移除旧桥。本次未达真机迁移门禁。</p>
+  </div>
+
+  <div class="settings-card">
+    <h2>容量与备份</h2>
+    <p id="capacity" class="hint"></p>
+    <button id="export" type="button">导出可恢复备份（包含私稿）</button>
+    <label class="file-label">恢复版本化备份（先预检，再确认恢复）
+      <input id="restore" type="file" accept="application/json,.json">
+    </label>
+    <div id="restore-preview" class="restore-preview" aria-live="polite"></div>
+    <label class="file-label">导入任务包 / 新稿 JSON（可同时选择图片）
+      <input id="import" type="file" multiple accept="application/json,.json,image/png,image/jpeg">
+    </label>
+    <button id="test-resume" type="button">本人已处理测试帖，恢复下一次测试</button>
+  </div>
+
+  <div class="settings-card">
+    <h2>结果、冲突审计与诊断</h2>
+    <p class="hint">结果包用于 AI 工具核对任务状态；脱敏版不含标题、正文、账号与链接。完整结果包、冲突审计包与备份均含私稿或回执链接，请自行保管。</p>
+    <div class="action-row">
+      <button id="export-result-redacted" type="button">导出脱敏结果包</button>
+      <button id="export-result-full" type="button">导出完整结果包</button>
+      <button id="export-conflict-audit" type="button">导出冲突审计包</button>
+    </div>
+    <details class="inline-details">
+      <summary>高级诊断</summary>
+      <p>默认仅导出版本、阶段、错误码、适配版本与能力声明，无账号、正文、URL 或图片。备份则含完整私稿，请自行保管。</p>
+      <button id="diagnostic" type="button">导出脱敏诊断</button>
+    </details>
+  </div>
+</section>
+</main>
+
+<script type="module" src="sidepanel.js"></script>
+</body>
+</html>

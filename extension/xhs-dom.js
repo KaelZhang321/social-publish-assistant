@@ -8,10 +8,28 @@ export async function xhsDOM(command) {
  const fail=message=>{throw new Error(message);};
  const url=new URL(location.href);
  if(url.origin!=='https://creator.xiaohongshu.com')fail('非创作中心');
- if(!command||!['inspect','fill','readback'].includes(command.action))fail('不支持的 DOM 操作');
+ if(!command||!['inspect','fill','readback','health'].includes(command.action))fail('不支持的 DOM 操作');
  if(location.href!==command.url)fail('页面 URL 已变化');
  const visible=e=>!!(e&&e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden'&&getComputedStyle(e).display!=='none');
  const all=selector=>[...document.querySelectorAll(selector)].filter(visible);
+ // Read-only adapter health: never clicks, types, uploads, or mutates the page.
+ if(command.action==='health'){
+  const editorPath=url.pathname==='/publish/publish', managerPath=url.pathname==='/new/note-manager';
+  const count=selector=>all(selector).length;
+  const readInput=e=>e instanceof HTMLInputElement||e instanceof HTMLTextAreaElement?e.value:e.innerText;
+  const readUniqueText=selector=>{const values=[...new Set(all(selector).map(e=>e.textContent.trim()).filter(Boolean))];return values.length===1?values[0]:null;};
+  const riskSelectors=['.captcha','.captcha-container','.risk-warning','.verify-dialog','.login-container'];
+  const riskHits=riskSelectors.map(sel=>({selector:sel,hits:count(sel)})).filter(x=>x.hits>0);
+  let identity=null;
+  try{
+   const nickname=readUniqueText('.user-info .name-box, .user-name, .user-nickname, .account-name');
+   const label=readUniqueText('.user-id, .red-id, .account-id');
+   const match=label?.match(/^(?:小红书号|账号ID|用户ID)\s*[:：]\s*([A-Za-z0-9_-]{1,80})$/);
+   if(nickname)identity={nickname,stableId:match?match[1].toLowerCase():null};
+  }catch{}
+  const editorHasContent=editorPath&&(all('input[placeholder*="标题"]').some(e=>readInput(e).trim())||all('.tiptap[contenteditable="true"], .ql-editor[contenteditable="true"], textarea.d-text').some(e=>readInput(e).trim())||all('.img-container img, .image-preview img, .upload-preview img').length>0||[...document.querySelectorAll('input[type="file"]')].some(e=>e.files?.length));
+  return {url:location.href,origin:url.origin,path:url.pathname,page:editorPath?'editor':managerPath?'manager':'unsupported',supported:editorPath||managerPath,adapterVersion:'xhs-dom-1',riskPrompt:riskHits.length>0,riskSelectors:riskHits,loginPrompt:count('.login-container')>0,identity,bindingRequired:identity?.stableId?null:'explicit_personal_binding_required',editorEmpty:editorPath?!editorHasContent:null,editorContent:editorPath?editorHasContent:null,unknownParams:editorPath?[...url.searchParams.keys()].filter(k=>!['target','from'].includes(k)):[],selectorHits:{title:count('input[placeholder*="标题"]'),body:count('.tiptap[contenteditable="true"], .ql-editor[contenteditable="true"], textarea.d-text'),image:count('.img-container img, .image-preview img, .upload-preview img'),file:count('input[type="file"]'),managerCards:count('.note-item, .note-card')}};
+ }
  if(all('.captcha, .captcha-container, .risk-warning, .verify-dialog, .login-container').length)fail('平台要求本人登录、验证或处理风险提示，操作已停止');
  const one=selector=>{const items=all(selector);if(items.length!==1)fail(`页面结构不唯一或不可见：${selector}`);return items[0];};
  const uniqueText=selector=>{const values=[...new Set(all(selector).map(e=>e.textContent.trim()).filter(Boolean))];return values.length===1?values[0]:null;};

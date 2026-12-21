@@ -79,3 +79,113 @@ TMPDIR=/your/scratch CHROME_BIN='/path/to/chrome-for-testing' python3 scripts/xh
 ```
 
 请勿把私稿、账号、浏览器 profile 或完整备份放入仓库与公开报告。
+## v0.4.0（2026-12-21）
+
+### 自动化结果
+
+| 检查 | 结果 |
+| --- | --- |
+| `npm test`（Node v24.22.3 / 本机 Node v22 复跑） | 62 项通过、0 失败（新增 `tests/v04.test.js` 13 项；含归档恢复回归 1 项） |
+| `npm run check` | 全 JS 语法、manifest 0.4.0、精确权限含 `nativeMessaging`、CSP、原生宿主清单检查通过 |
+| `npm run package` | 生成 9 文件扩展 ZIP 与 7 文件 + `BRIDGE-INSTALL.txt` 的桥组件 ZIP，逐项白名单与 `testzip()` 通过 |
+| `scripts/browser_smoke.py`（Chrome for Testing 148.0.7778.96） | PASS；零 HTTPS、零 pageerror |
+| `scripts/xhs_browser_smoke.py`（同上，隔离 fixture） | PASS；21 项检查；仅在 scratch 副本预授予原可选 `https://creator.xiaohongshu.com/*`，JS 原样 |
+| `scripts/v04_browser_smoke.py`（同上） | PASS：带图任务包导入预览、增量卡片节点保持、非法包原子拒绝、提案导入、冲突一键三分支、历史分页/筛选/备注、脱敏/完整结果包、诊断、320px 四视图、零 HTTPS、零 pageerror |
+| `scripts/native_bridge_smoke.py`（同上） | PASS：生产扩展路径桥连接、CLI `ping/capabilities/build/validate/propose/proposals/summary`、错误 token/协议/禁止动作、提案去重、图片提案拒绝、UI 导入提案、摘要脱敏、零 HTTPS、零 pageerror |
+
+### 轻量性能基准（`node scripts/bench.mjs`，本机 Node 22，纯内存，5 轮中位数）
+
+| 场景 | 中位数 |
+| --- | --- |
+| 100 条任务包校验 + 导入 | ~4.0 ms |
+| 状态序列化（100 条任务） | ~0.08 ms |
+| `agentSummary`（100 条任务） | ~0.25 ms |
+| `canonical` 签名（100 条任务） | ~0.22 ms |
+| `restoreBackup`（500 条归档） | ~4.2 ms |
+| `exportResultPackage` 脱敏（500 条归档，输出约 201 KB） | ~3.7 ms |
+
+基准只覆盖核心纯函数；浏览器侧采用按 `canonical` 签名增量渲染未变化卡片、历史默认 30 条分页，避免每次状态更新全量重绘。未做大规模压力测试或跨设备对比，数据仅用于回归量级参考。
+
+### 本轮发现与修复
+
+- 基准构造 500 条归档备份时发现 `restoreBackup` 将“本地不存在”的归档记录推进了 `s.tasks`，会超出活动队列上限并可能让已归档项回到活动列表。已修复：新增归档只进 `archives`；活动/归档同 ID 冲突合并后只进 `archives` 并保留 `submission_unknown` 与全部审计记录；相同内容以归档备份为准时只允许将已结束任务从活动队列移入归档，绝不反向恢复为可发送。新增回归测试覆盖。
+- 修复 `scripts/install_native_host.py` 的扩展 ID 推导（`str(path).resolve()` → `str(path.resolve()).encode("utf-8")`），推导值与本机实际扩展 ID `aifmdgeiihoekifhikcbjnoinpkmoafm` 一致。
+- 原生宿主已有活跃实例时不再抢占/删除 socket；仅创建者退出时清理。
+- 脱敏结果包补齐删除 `id / note / receipt.url / platformObservation.noteId`。
+- 浏览器脚手架：CSP 下不使用 `wait_for_function`；Chrome for Testing 在 macOS 从 `<user-data-dir>/NativeMessagingHosts` 读取宿主清单，smoke 自动复制到临时 profile。
+
+### 复现
+
+```sh
+npm test
+npm run check
+npm run package
+node scripts/bench.mjs
+TMPDIR=/your/scratch CHROME_BIN='/path/to/chrome-for-testing' python3 scripts/browser_smoke.py
+TMPDIR=/your/scratch CHROME_BIN='/path/to/chrome-for-testing' python3 scripts/xhs_browser_smoke.py
+TMPDIR=/your/scratch CHROME_BIN='/path/to/chrome-for-testing' python3 scripts/v04_browser_smoke.py
+TMPDIR=/your/scratch CHROME_BIN='/path/to/chrome-for-testing' python3 scripts/native_bridge_smoke.py
+```
+
+### 本机 Chrome 更新验证（2026-12-21）
+
+- 在用户日常 Chrome（Default profile，159.0.8154.108）的 `chrome://extensions` 点击“重新加载”：卡片版本由旧值更新为 **0.4.0**，Service Worker 状态恢复有效，ID 仍为 `aifmdgeiihoekifhikcbjnoinpkmoafm`。
+- 重新打开 `sidepanel.html`：新信息架构正常渲染，原 version 1 队列原子迁移到 schema v4，3 条既有草稿与内容完整保留，无错误提示；未创建、编辑、确认或发布任何任务。
+- 设置页显示“本地桥已连接（com.kael.social_publish_assistant）· 已处理 0 个请求”。
+- 本机执行 `node tools/spa-task.mjs ping` 与 `capabilities`：返回 `ok: true`、`extensionVersion: "0.4.0"`、`host: "com.kael.social_publish_assistant"`、`protocol: "spa-agent/1"`；动作白名单与禁止动作列表符合协议。
+
+### 未执行 / 边界
+
+- 未访问真实平台服务器、未登录真实平台账号、未填写或发布真实帖子、未读取 Cookie/密码、未自动提交。
+- 未提交或推送 git；隐私政策页尚未发布到 GitHub Pages；Chrome Web Store 未提交审核。
+- 真机门禁仍待用户验收：小红书真实页面单图上传/暂存/手动发布/精确 ID 回读、原生授权弹窗、Chrome 工具栏侧栏桌面体验。
+
+### v0.4.0 视觉刷新复验（2026-12-21 后续）
+
+- 原因：用户反馈侧栏样式仍偏粗糙。重写 `extension/style.css`：顶栏品牌标记与版本胶囊、琥珀色实验提示、三格队列概览、分段式导航、上传拖放区样式、任务卡顶部状态线、更清晰的字号/间距/按钮层级、设置页分区分隔与平台能力卡片。
+- 回归：`npm test` 62/62；`npm run check` 通过；`browser_smoke.py`、`xhs_browser_smoke.py`（21 项）、`v04_browser_smoke.py`（含 320px 四视图）全部 PASS；重新执行 `npm run package` 生成 9 文件扩展 ZIP 与桥组件 ZIP。
+- 未改业务逻辑、权限、CSP 或存储 schema；版本号保持 0.4.0。
+
+---
+
+## v0.5.0 测试与交付证据（2026-12-21）
+
+### 环境
+
+- macOS（Apple Silicon），Node v24.22.3（宿主安装器选择路径），Python 3.13（Playwright），Chrome for Testing 148.0.7778.96（headless）。
+- 浏览器测试全部使用 Playwright route 阻断 HTTPS；XHS smoke 仅在 scratch 副本把原 `optional_host_permissions` 预授予为 `host_permissions`，扩展 JS 原样。
+- 原生桥端到端 smoke 通过 `SPA_BRIDGE_DIR` + 临时 native host wrapper/manifest 隔离到临时目录，不干扰用户日常 Chrome 的 bridge socket。
+
+### 自动化结果
+
+| 检查 | 结果 | 说明 |
+| --- | --- | --- |
+| `npm test` | **70 / 70 通过，0 失败** | 原 62 项 + `tests/v05.test.js` 8 项（只读预检、恢复预检与容量、冲突/保留本地草稿、账号排序/引用保护删除、归档摘要 JSON/CSV、冲突审计包、版本/错误码/诊断、MCP stdio 协议与本地校验/图片拒绝/未知工具） |
+| `npm run check` | 通过 | 全部 JS 语法、manifest JSON 与精确权限、CSP、版本 0.5.0、native host 清单检查 |
+| `scripts/browser_smoke.py` | PASS | 四入口、剪贴板、未知锁、备份冲突、键盘焦点、320px、零 HTTPS、零 page error |
+| `scripts/xhs_browser_smoke.py` | PASS | 含真实 fixture 编辑器只读健康检查（`xhs-dom-1`、图文编辑页、`.health-cell.is-ok ≥ 3`、无警告、`health.readOnly === true`）；其余 XHS 填表/回读/管理页观察回归通过 |
+| `scripts/v04_browser_smoke.py` | PASS | 任务包+图片、冲突并排审计与一键处理、发布记录分页、320px 四视图等原 10 项 |
+| `scripts/v05_browser_smoke.py` | PASS | 11 项：回执即时预检不改状态（错误 `RECEIPT_INVALID`、合法显示“仅为只读预检”）、恢复预检取消零写入/确认后新增任务、账号排序与引用中删除禁用/未使用可删除、无权限健康检查 `PERMISSION_REQUIRED`、错误码表 12 行、归档摘要 JSON/CSV 不含正文+CSV BOM+公式注入防护（tags 单元 `"'=SUM(1,1)、归档"`）、冲突审计导出双方记录、深色默认+主题切换持久化、320px 无横向溢出、零 HTTPS、零 page error |
+| `scripts/native_bridge_smoke.py` | PASS | 10 项：可信宿主连接、CLI ping/capabilities（0.5.0）、坏 token/协议/禁用动作拒绝、build/validate/propose/dedupe/list、脱敏、图片包拒绝、用户点击导入提案、MCP stdio 经受限桥完成 capabilities/summary/propose/list 且输出无秘密文本、零 HTTPS、零 page error |
+| `npm run package` | 通过 | `dist/social-publish-assistant-0.5.0.zip`：83KB，13 个白名单文件（9 个基础文件 + 4 个图标）；`dist/social-publish-assistant-0.5.0-bridge.zip`：44KB，8 个组件文件 + 安装说明；ZIP 完整性断言通过 |
+
+### 本轮修复记录
+
+- `extension/xhs-dom.js`：健康分支内 `uniqueText` 触发 TDZ，被外层 try/catch 吞掉并误报 `PAGE_CHANGED`；改为健康分支内局部 `readUniqueText`，fixture 健康检查通过。
+- `extension/worker.js`：`profile_move` / `profile_delete` 被命令白名单拦截为“不支持的外部命令”，已加入 `allowed` 数组并通过 v05 browser smoke。
+- `native-host/host.mjs`、`tools/spa-task.mjs`、`tools/spa-mcp.mjs`：新增 `SPA_BRIDGE_DIR` 运行时目录覆盖，仅用于隔离测试/自定义环境；默认路径不变。
+- 商店截图/图标：`scripts/make_icons.py` 生成黑金“发”字图标；`scripts/capture_store_screens.py` 捕获真实 UI，`scripts/compose_store_screens.py` 合成 3 张 1280×800 商店图；`store/listing.md` 扩展白名单文件数已修正为 13。
+
+### 本机 Chrome 0.5.0 更新验证（2026-12-21）
+
+- 用户日常 Chrome（Default profile，159.0.8154.108）在 `chrome://extensions` 对 `aifmdgeiihoekifhikcbjnoinpkmoafm` 点击“重新加载”：卡片版本由 `0.4.0` 变为 **`0.5.0`**，显示“已重新加载”，Service Worker 有效，扩展 ID 不变。
+- 打开 `sidepanel.html`：深色“玄夜黑金”顶栏显示 `0.5.0` 与主题切换按钮；既有队列原样保留（待办 3：1 个 X 已交接 + 2 个小红书草稿），无迁移或错误提示；未创建、编辑、确认或发布任何任务。
+- 设置页显示“本地桥已连接（com.kael.social_publish_assistant）· 已处理 3 个请求”；真实 Chrome 中通过 GUI 截图确认黑色背景、金色主按钮、金色状态线与宋体标题正常渲染。
+- 本机执行 `node tools/spa-task.mjs ping`：`ok: true`、`extensionVersion: "0.5.0"`、`host: "com.kael.social_publish_assistant"`。
+- `capabilities`：`extensionVersion: "0.5.0"`、`adapterVersion: "xhs-dom-1"`、`errorCodes` 返回完整 12 项固定数组。
+
+### 未执行 / 边界
+
+- 未访问真实平台服务器、未登录真实平台账号、未填写或发布真实帖子、未读取 Cookie 或密码、未自动提交。
+- 未执行 git commit / push；`docs/privacy.html` 尚未部署到 GitHub Pages；Chrome Web Store 尚未提交，能否上架与审核结果以 Google 实际规则为准。
+- 真机小红书上传/暂存/手动发布/精确 ID 回读与原生授权弹窗仍待用户验收。

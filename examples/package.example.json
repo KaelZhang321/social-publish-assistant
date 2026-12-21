@@ -1,0 +1,33 @@
+{
+  "format": "social-publish-task-package",
+  "version": 1,
+  "packageId": "example-package-001",
+  "producer": { "tool": "opencode", "version": "1.0.0" },
+  "tasks": [
+    {
+      "clientTaskId": "x-example-001",
+      "platform": "x",
+      "account": "demo_account",
+      "title": "Synthetic example",
+      "body": "Synthetic example only. Review, copy and publish manually if appropriate.",
+      "tags": ["示例", "人工确认"]
+    },
+    {
+      "clientTaskId": "xhs-example-001",
+      "platform": "xhs",
+      "profile": "主号",
+      "title": "合成演示标题",
+      "body": "这是合成任务包示例。请把 profile 换成你在插件中已确认的账号别名，并把图片文件名对应到本地 PNG/JPEG 文件。",
+      "tags": ["示例"],
+      "images": [{ "name": "cover.png" }]
+    },
+    {
+      "clientTaskId": "weibo-example-001",
+      "platform": "weibo",
+      "account": "123456789",
+      "title": "",
+      "body": "这是合成演示稿，不是真实账号。请勿直接发布。",
+      "tags": ["示例"]
+    }
+  ]
+}

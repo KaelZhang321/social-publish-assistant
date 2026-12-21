@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Privacy Policy · Social Publish Assistant</title>
+<meta name="description" content="Privacy Policy for the Social Publish Assistant Chrome extension: all data stays local; nothing is collected, uploaded or sold.">
+<link rel="canonical" href="https://kaelzhang321.github.io/social-publish-assistant/privacy.html">
+<link rel="alternate" hreflang="en" href="https://kaelzhang321.github.io/social-publish-assistant/privacy.html">
+<link rel="alternate" hreflang="zh-CN" href="https://kaelzhang321.github.io/social-publish-assistant/privacy-zh.html">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><a class="brand" href="./">Social Publish Assistant <span>Privacy Policy</span></a><nav><a href="./">Home</a><a href="https://github.com/KaelZhang321/social-publish-assistant">Source</a><a class="lang-switch" href="privacy-zh.html" lang="zh-CN">中文</a></nav></header>
+<main id="main">
+<section class="intro"><div><p class="eyebrow">Last updated: December 21, 2026</p><h1>Your data stays on your computer.</h1><p class="lead">Social Publish Assistant is a local Chrome MV3 extension. It has no account system, does not connect to developer servers, collects no telemetry, and never sells or shares user data.</p></div></section>
+
+<section><h2>1. Single purpose</h2><p>The extension helps individual creators organize unpublished drafts locally, run platform-rule preflight checks, complete multi-platform handoff manually, and — only after the user confirms on the Xiaohongshu Creator Center — assist with “fill only, never submit” form entry and read-only status verification. The extension does not submit or publish content automatically.</p></section>
+
+<section><h2>2. Data processed locally</h2><ul>
+<li><strong>Draft data</strong>: titles, body text, tags, notes and platform accounts/handles you create or import in the side panel. Xiaohongshu tasks also store temporary image digest, MIME type, dimensions and size metadata (<strong>never the image binary</strong>).</li>
+<li><strong>Account confirmation</strong>: Xiaohongshu nickname, optional visible stable ID, local alias, confirmation time and a local login-context identifier (random UUID kept in browser session storage). Passwords, cookies and login credentials are never stored.</li>
+<li><strong>Execution and verification records</strong>: task status, execution stage, form readback, read-only observations you trigger from the manager page, manual receipt links you save, and conflict audit records.</li>
+<li><strong>Settings and backups</strong>: test-mode flag, task-package proposals, files you explicitly export (backup, result package, redacted diagnostics, archive summary without body text, conflict audit package with both sides’ raw records and receipt links).</li>
+</ul><p>This data lives in browser-local storage (<code>chrome.storage.local</code> / <code>chrome.storage.session</code>) and is never uploaded by the extension.</p></section>
+
+<section><h2>3. Permissions and use</h2><div class="table-wrap" tabindex="0"><table><thead><tr><th>Permission</th><th>Purpose</th><th>What it never does</th></tr></thead><tbody>
+<tr><th>storage</th><td>Stores local task queue, account confirmations, archives, proposals and settings</td><td>No upload or server sync</td></tr>
+<tr><th>sidePanel</th><td>Shows the workbench UI in the browser side panel</td><td>No page injection</td></tr>
+<tr><th>clipboardWrite</th><td>Writes to the system clipboard only when you click “Copy body” / “Copy title”</td><td>Does not read the clipboard</td></tr>
+<tr><th>scripting</th><td>Runs fixed functions in the top-level isolated world of Xiaohongshu Creator Center only after you grant access and click read-only health check / fill / readback</td><td>No remote code, no injection into other sites, no reading other tabs</td></tr>
+<tr><th>nativeMessaging</th><td>Connects only to the fixed local host <code>com.kael.social_publish_assistant</code> so local AI tools (e.g. Orca/OpenCode) can propose unconfirmed task packages and read a redacted summary</td><td>No network connections, does not launch arbitrary programs, opens no ports; the host manifest must be installed manually on this machine</td></tr>
+<tr><th>Optional site permission <code>https://creator.xiaohongshu.com/*</code></th><td>Requested only when you click “Connect Xiaohongshu”; used to read the currently open page’s account/form, run the read-only adapter health check and experimental fill/readback</td><td>Not granted by default; no cookies or passwords; no continuous polling</td></tr>
+</tbody></table></div></section>
+
+<section><h2>4. Network and third-party sharing</h2><p>The extension’s Content Security Policy sets <code>connect-src 'none'</code>. It makes no remote requests, loads no remote code and contains no analytics, ads or third-party SDKs. No data is sold, shared or transferred. Data processing on platform websites while you are logged in is governed by each platform’s own privacy policy.</p></section>
+
+<section><h2>5. Chrome Web Store Limited Use disclosure</h2><p>Use of user data by this extension is limited to what is necessary for the single purpose described above. Data is not used for advertising, creditworthiness or purposes unrelated to the extension; it is not sold or transferred to third parties (except as required by law); and it is not read by humans for unrelated purposes. If data practices change, this policy and the extension release notes will be updated.</p></section>
+
+<section><h2>6. Export, backup and deletion</h2><p>“Export restorable backup”, “Export full result package”, “Export redacted diagnostics”, “Export summary JSON/CSV” and “Export conflict audit package” download locally only when you click them. Backups, full result packages, archive summaries and conflict audits contain private drafts, account names or receipt links — keep them safe. Archive summaries contain no body text; conflict audits include both sides’ raw records and receipt links. You can archive records from the side panel’s History view (receipts are retained), or delete all local data by removing the extension / clearing extension data on Chrome’s extension management page. There is no cloud copy.</p></section>
+
+<section><h2>7. Security boundaries</h2><p><code>chrome.storage.local</code> is not an encrypted vault; local processes running as your OS user can read local data and the local bridge token. Image binaries are cached in side-panel memory only and must be re-selected after a browser restart. Manual receipts are explicitly marked “user recorded, not remotely verified”.</p></section>
+
+<section><h2>8. Contact and updates</h2><p>Questions and privacy inquiries: open an issue at <a href="https://github.com/KaelZhang321/social-publish-assistant/issues">github.com/KaelZhang321/social-publish-assistant/issues</a>. Policy updated December 21, 2026 (applies to v0.5.0 and later unless otherwise noted).</p></section>
+</main>
+<footer>Social Publish Assistant · Original work under MIT · Platform names and trademarks belong to their respective owners; no affiliation.</footer>
+</body>
+</html>
