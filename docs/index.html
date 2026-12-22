@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Social Publish Assistant — a local-first manual publishing desk</title>
-<meta name="description" content="A local-first Chrome MV3 side panel for draft queues, manual handoff, receipts and evidence. No auto-posting, no telemetry. Includes a local AI bridge and MCP read-only/proposal tools.">
+<meta name="description" content="A local-first Chrome MV3 side panel for draft queues, manual handoff, receipts and evidence. No auto-posting, no telemetry. Includes a local AI bridge, MCP read-only/proposal tools and an explicitly delegated single-draft Xiaohongshu fill path.">
 <link rel="canonical" href="https://kaelzhang321.github.io/social-publish-assistant/">
 <link rel="alternate" hreflang="en" href="https://kaelzhang321.github.io/social-publish-assistant/">
 <link rel="alternate" hreflang="zh-CN" href="https://kaelzhang321.github.io/social-publish-assistant/zh.html">
@@ -19,7 +19,7 @@
 <a class="skip" href="#main">Skip to content</a>
 <header class="site-header">
   <div class="container header-inner">
-    <a class="brand" href="./"><img src="assets/icon-128.png" width="32" height="32" alt="">Social Publish Assistant <small>v0.5.0</small></a>
+    <a class="brand" href="./"><img src="assets/icon-128.png" width="32" height="32" alt="">Social Publish Assistant <small>v0.6.0</small></a>
     <nav aria-label="Main navigation">
       <a href="#features">Features</a>
       <a href="#tour">Screenshots</a>
@@ -27,7 +27,7 @@
       <a href="#install">Install</a>
       <a href="privacy.html">Privacy</a>
       <a class="lang-switch" href="zh.html" lang="zh-CN">中文</a>
-      <a class="nav-cta" href="https://github.com/KaelZhang321/social-publish-assistant/releases/tag/v0.5.0">Download</a>
+      <a class="nav-cta" href="https://github.com/KaelZhang321/social-publish-assistant/releases/tag/v0.6.0">Download</a>
     </nav>
   </div>
 </header>
@@ -37,15 +37,15 @@
       <div class="hero-copy">
         <p class="eyebrow">LOCAL-FIRST CHROME EXTENSION · MANIFEST V3</p>
         <h1 id="hero-title">Your drafts stay local.<br><span>You decide when to publish.</span></h1>
-        <p class="lead">Social Publish Assistant is an obsidian-and-gold Chrome side panel for drafting, preflight checks, manual handoff and evidence tracking. Import task packages with an image, prepare Xiaohongshu drafts with form readback, keep X / Weibo / WeChat / Substack handoffs honest, and connect local AI tools through a narrow, zero-network bridge.</p>
+        <p class="lead">Social Publish Assistant is an obsidian-and-gold Chrome side panel for drafting, preflight checks, manual handoff and evidence tracking. Import task packages with an image, prepare Xiaohongshu drafts with form readback, keep X / Weibo / WeChat / Substack handoffs honest, and connect local AI tools through a narrow, zero-network bridge — proposal/read-only by default, plus an explicitly delegated single-draft Xiaohongshu fill path.</p>
         <div class="actions">
-          <a class="button primary" href="https://github.com/KaelZhang321/social-publish-assistant/releases/download/v0.5.0/social-publish-assistant-0.5.0.zip">Download v0.5.0</a>
+          <a class="button primary" href="https://github.com/KaelZhang321/social-publish-assistant/releases/download/v0.6.0/social-publish-assistant-0.6.0.zip">Download v0.6.0</a>
           <a class="button" href="https://github.com/KaelZhang321/social-publish-assistant">View source on GitHub</a>
         </div>
         <ul class="hero-points">
           <li>Never auto-posts, never calls platform APIs, never phones home.</li>
           <li>Form readback, platform status, full-text checks and public visibility are tracked separately.</li>
-          <li>Local AI bridge for Orca / OpenCode plus a read-only / proposal MCP server.</li>
+          <li>Local AI bridge for Orca / OpenCode: proposals, read-only MCP and one explicitly delegated Xiaohongshu draft fill (fill only, never submit).</li>
         </ul>
       </div>
       <div class="hero-visual">
@@ -101,7 +101,7 @@
       <div class="section-head">
         <p class="eyebrow">PRODUCT TOUR</p>
         <h2 id="tour-title">See the whole handoff before you touch a platform.</h2>
-        <p>Every screen is real v0.5.0 UI, captured from the extension side panel. The visual system is obsidian and gold in dark mode, with a persisted light mode available in Settings.</p>
+        <p>Every screen is real v0.6.0 UI, captured from the extension side panel. The visual system is obsidian and gold in dark mode, with a persisted light mode available in Settings.</p>
       </div>
       <div class="shot-grid">
         <figure class="shot">
@@ -124,9 +124,9 @@
     <div class="container two-col">
       <div>
         <p class="eyebrow">LOCAL AI COLLABORATION</p>
-        <h2 id="ai-title">Let AI propose. Keep the human decision.</h2>
-        <p>External tools such as Orca and OpenCode can talk to the fixed local host <code>com.kael.social_publish_assistant</code> to propose unconfirmed task packages or read an always-redacted result summary. The bridge allowlist is deliberately small: <code>ping</code>, <code>capabilities</code>, <code>task.package.propose</code>, <code>task.package.list</code>, <code>result.summary</code>.</p>
-        <p>Importing drafts, confirming a revision, filling, recording receipts, restoring backups and resolving conflicts always require a click in the side panel. The zero-dependency MCP wrapper exposes only read-only or proposal tools — there is no MCP tool that can mutate your task queue.</p>
+        <h2 id="ai-title">Let AI propose — or explicitly delegate one draft fill.</h2>
+        <p>External tools such as Orca and OpenCode can talk to the fixed local host <code>com.kael.social_publish_assistant</code> to propose unconfirmed task packages, read an always-redacted result summary, or — only with an explicit per-draft authorization — fill one Xiaohongshu draft through four fixed actions: <code>xhs.media.put</code>, <code>xhs.draft.import</code>, <code>xhs.draft.preview</code> and <code>xhs.draft.fill</code>. Generic task writes remain forbidden.</p>
+        <p>By default, importing drafts, confirming revisions, receipts, restore and conflicts remain side-panel clicks. The delegated path only reuses an existing user-declared account, freezes the preview to the exact tab and URL, consumes a single-use permit, and returns fill-only observation. It cannot create personal account attestations, submit, delete or retry unknown. The zero-dependency MCP wrapper stays read-only/proposal only.</p>
         <p>The local Unix socket is restricted to the current OS user, uses a random token with constant-time comparison and opens no TCP port. The extension CSP keeps <code>connect-src 'none'</code>.</p>
         <div class="actions">
           <a class="button" href="https://github.com/KaelZhang321/social-publish-assistant/blob/main/docs/protocol/agent-protocol-v1.md">Read the protocol</a>
@@ -135,15 +135,16 @@
       </div>
       <aside class="panel" aria-label="Boundary summary">
         <span class="badge">Zero network in the extension</span>
-        <h3>What the bridge cannot do</h3>
+        <h3>Boundaries that stay closed</h3>
         <ul>
           <li>It cannot submit, publish, delete or retry an unknown task.</li>
           <li>It cannot read cookies, passwords or clipboard contents.</li>
           <li>It cannot request arbitrary DOM or inject page scripts.</li>
           <li>It cannot bypass account confirmation or a conflict lock.</li>
-          <li>It cannot receive image binaries through MCP; those packages must be imported in the side panel.</li>
+          <li>It cannot receive image binaries through MCP; generic image packages stay side-panel imports.</li>
+          <li>Its delegated fill cannot create an account attestation, switch target after preview, or batch.</li>
         </ul>
-        <p class="note" style="margin-top:18px">Diagnostics and result summaries are redacted by default: no body text, identities, URLs or images.</p>
+        <p class="note" style="margin-top:18px">Diagnostics and result summaries are redacted by default: no body text, identities, URLs or images. A delegated preview contains private draft text and stays local.</p>
       </aside>
     </div>
   </section>
@@ -158,7 +159,7 @@
       <ol class="steps">
         <li>
           <h3>Download the release</h3>
-          <p>Get <a href="https://github.com/KaelZhang321/social-publish-assistant/releases/download/v0.5.0/social-publish-assistant-0.5.0.zip">social-publish-assistant-0.5.0.zip</a>, unzip it, open <code>chrome://extensions</code>, enable Developer mode and choose “Load unpacked”. You can also load the <code>extension/</code> folder directly from a clone.</p>
+          <p>Get <a href="https://github.com/KaelZhang321/social-publish-assistant/releases/download/v0.6.0/social-publish-assistant-0.6.0.zip">social-publish-assistant-0.6.0.zip</a>, unzip it, open <code>chrome://extensions</code>, enable Developer mode and choose “Load unpacked”. You can also load the <code>extension/</code> folder directly from a clone.</p>
         </li>
         <li>
           <h3>Create and confirm a draft</h3>
@@ -182,16 +183,16 @@
       <div class="section-head">
         <p class="eyebrow">VERIFICATION &amp; KNOWN LIMITS</p>
         <h2 id="limits-title">What is tested — and what is not claimed.</h2>
-        <p>The project ships with reproducible checks rather than vague promises. Everything below is from the v0.5.0 release.</p>
+        <p>The project ships with reproducible checks rather than vague promises. Everything below is from the v0.6.0 release.</p>
       </div>
       <div class="quote-grid">
         <article class="quote-card">
           <h3>Automated checks</h3>
-          <p>71 Node regression tests pass, along with syntax, permission, CSP and version checks. Chrome for Testing 148 passes isolated MV3 browser smokes and the end-to-end native bridge smoke, including MCP stdio. All HTTPS is blocked during browser tests.</p>
+          <p>99 Node regression tests pass, including 21 real-browser media-continuity and 18 editor-continuity scenarios, along with syntax, permission, CSP and version checks. Chrome for Testing 148 passes isolated MV3 browser smokes, the delegated AI-fill fixture and the end-to-end native bridge smoke, including MCP stdio. All HTTPS is blocked during browser tests.</p>
         </article>
         <article class="quote-card">
           <h3>Real-device check</h3>
-          <p>On 2026-12-21 a real Chrome session on Xiaohongshu Creator Center verified single-image upload, title/body fill and form readback. No post was published.</p>
+          <p>On 2026-12-21 a real Chrome session on Xiaohongshu Creator Center verified single-image upload, title/body fill and form readback through the side panel. No post was published. The delegated AI path has passed isolated MV3/native-socket fixtures, not real-account fill or publish acceptance.</p>
         </article>
         <article class="quote-card">
           <h3>What remains manual</h3>
@@ -205,7 +206,7 @@
       <div class="actions">
         <a class="button" href="https://github.com/KaelZhang321/social-publish-assistant#readme">Full README</a>
         <a class="button" href="https://github.com/KaelZhang321/social-publish-assistant/blob/main/docs/TEST-RESULTS.md">Test evidence</a>
-        <a class="button" href="https://github.com/KaelZhang321/social-publish-assistant/releases/tag/v0.5.0">Release notes</a>
+        <a class="button" href="https://github.com/KaelZhang321/social-publish-assistant/releases/tag/v0.6.0">Release notes</a>
       </div>
     </div>
   </section>

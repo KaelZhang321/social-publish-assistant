@@ -13,13 +13,13 @@ OUT.mkdir(parents=True, exist_ok=True)
 
 SLIDES = [
     ('01-pending-workbench.png', 'pending.png',
-     'SOCIAL PUBLISH ASSISTANT · 0.5.0',
+     'SOCIAL PUBLISH ASSISTANT · 0.6.0',
      ['Turn publishing', 'into a controlled', 'manual handoff'],
      ['A local-first publishing desk: task queue, manual handoff,', 'receipts and evidence — inside one Chrome side panel.'],
      [('01', 'Four-state task queue; never auto-posts'),
       ('02', 'Task packages: JSON + one local image'),
       ('03', 'Read-only adapter health, no bypassing warnings'),
-      ('04', 'Orca / OpenCode / MCP: read-only + proposal tools')],
+      ('04', 'Orca / OpenCode / MCP: proposals + delegated fill')],
      'CHROME SIDE PANEL · LOCAL-FIRST · ZERO NETWORK'),
     ('02-history-records.png', 'history.png',
      'RECORDS · EVIDENCE · AUDIT',
@@ -31,13 +31,13 @@ SLIDES = [
       ('04', 'Conflict audit package keeps both sides of the record')],
      'EVIDENCE FIRST · REDACTED BY DEFAULT'),
     ('03-health-bridge.png', 'settings_top.png',
-     'ADAPTER HEALTH · LOCAL BRIDGE · 0.5.0',
+     'ADAPTER HEALTH · LOCAL BRIDGE · 0.6.0',
      ['See adapter changes.', 'Never force through.'],
      ['Read-only inspection of Xiaohongshu Creator Center:', 'page type, login/risk prompts, selector hits, adapter version.'],
      [('01', 'Adapter xhs-dom-2 · zero-write health check'),
       ('02', 'Ordered account aliases; referenced profiles protected'),
       ('03', 'Restore preflight summary; writes only after confirmation'),
-      ('04', 'Local bridge & MCP: read-only/proposal, no network port')],
+      ('04', 'Local bridge: proposals + delegated fill; MCP read-only')],
      'READ-ONLY HEALTH CHECK · STRICT ERROR CODES'),
 ]
 

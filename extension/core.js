@@ -1,6 +1,7 @@
 import {validateBinding} from './xhs-contract.js';
+import {retireHistory, HISTORY_TEST_RECORDS, validateRetirementAuthorization} from './history-retirement.js';
 
-export const APP_VERSION = '0.5.0';
+export const APP_VERSION = '0.6.0';
 export const ADAPTER_VERSION = 'xhs-dom-2';
 export const STATE_VERSION = 4;
 export const MAX_TASKS = 100;
@@ -76,7 +77,7 @@ const cleanTags = (v) => [...new Set(v.map((x) => x.trim()))];
 export function previewSnapshot(s, t, tabId, url) {
   const p = s.profiles.find((p) => p.id === t?.accountProfileId);
   if (!p) fail('账号配置不存在');
-  return {taskId: t.id, revision: t.revision, platform: t.platform, account: t.account, title: t.title, body: t.body, imageDigest: t.media?.digest ?? null, tabId, url, profile: structuredClone(p)};
+  return {taskId: t.id, revision: t.revision, platform: t.platform, account: t.account, title: t.title, body: t.body, imageDigest: t.media?.digest ?? null, media: t.media ? structuredClone(t.media) : null, tabId, url, profile: structuredClone(p)};
 }
 
 export function canonical(value) {
@@ -102,7 +103,17 @@ function identities(s, t) {
   const variants = [t, ...(t.restoreConflict?.records ?? [])];
   return variants.map((x) => {
     const p = s.profiles.find((p) => p.id === x.accountProfileId);
-    const stable = x.xhs?.identity?.stableId ?? x.platformAccountId ?? p?.stableId ?? (!x.accountProfileId && x.platform !== 'xhs' ? x.account : null);
+    // Local profile IDs (including historical import fallbacks) are never platform identity.
+    // Personal/null evidence stays conservative even after profile edits, restart or restore.
+    const personal = x.platform === 'xhs' && (
+      x.xhs?.bindingMode === 'personal_manual' ||
+      x.xhs?.identityEvidence === 'user_attested_personal_binding' ||
+      (x.xhs?.identity && own(x.xhs.identity, 'stableId') && !x.xhs.identity.stableId) ||
+      p?.evidence === 'user_attested_personal_binding' ||
+      (p && !p.stableId) ||
+      (x.platformAccountId && (x.platformAccountId === x.accountProfileId || x.platformAccountId === x.account || s.profiles.some((p) => p.id === x.platformAccountId)))
+    );
+    const stable = personal ? null : (x.xhs?.identity?.stableId ?? x.platformAccountId ?? p?.stableId ?? (!x.accountProfileId && x.platform !== 'xhs' ? x.account : null));
     return {platform: x.platform, stable, account: x.account};
   });
 }
@@ -134,8 +145,9 @@ const signature = (t) => {
   const n = normalize(t);
   return JSON.stringify([n.platform, n.account, n.title, n.body]);
 };
-const duplicate = (s, t) => [...s.tasks, ...s.archives].some((other) => other.id !== t.id && signature(other) === signature(t));
-const assertUnique = (s, t) => { if (duplicate(s, t)) fail('稿件与现有任务或归档重复'); };
+const retiredDuplicate = (s, t) => (s.retirements ?? []).some(r => r.taskId === t.id || signature(r.record) === signature(t) || (t.platform === 'xhs' && r.record.platform === 'xhs' && r.record.title.trim() === t.title.trim() && r.record.body.trim() === t.body.trim()));
+const duplicate = (s, t) => retiredDuplicate(s, t) || [...s.tasks, ...s.archives].some((other) => other.id !== t.id && signature(other) === signature(t));
+const assertUnique = (s, t) => { if ((s.retirements ?? []).some(r => r.taskId === t.id) || duplicate(s, t)) fail('稿件与现有任务或归档重复'); };
 
 const weightedLength = (body) => [...body].reduce((sum, c) => sum + (c.codePointAt(0) > 127 ? 2 : 1), 0);
 
@@ -324,7 +336,7 @@ function importPackage(s, rawPackage, env, now) {
     let base;
     if (t.platform === 'xhs') {
       const p = resolveProfileRef(s, t.profile, label);
-      base = {platform: 'xhs', account: p.id, accountProfileId: p.id, platformAccountId: p.stableId ?? p.id, title: t.title, body: t.body};
+      base = {platform: 'xhs', account: p.id, accountProfileId: p.id, platformAccountId: p.stableId ?? null, title: t.title, body: t.body};
     } else {
       base = normalize({platform: t.platform, account: t.account, title: t.title, body: t.body});
     }
@@ -343,7 +355,7 @@ function importPackage(s, rawPackage, env, now) {
 // ---------------------------------------------------------------------------
 
 export function emptyState() {
-  return {version: STATE_VERSION, tasks: [], profiles: [], archives: [], testPaused: false, proposals: []};
+  return {version: STATE_VERSION, tasks: [], profiles: [], archives: [], testPaused: false, proposals: [], retirements: []};
 }
 
 function validateProposal(p) {
@@ -360,6 +372,14 @@ export function migrateState(raw) {
   if (!Array.isArray(s.profiles) || !Array.isArray(s.archives) || s.archives.length > MAX_ARCHIVES) fail('本地数据格式无效');
   if (!Array.isArray(s.proposals) || s.proposals.length > MAX_PROPOSALS) fail('待确认任务包记录无效');
   for (const p of s.proposals) validateProposal(p);
+  s.retirements ??= [];
+  if (!Array.isArray(s.retirements) || s.retirements.length > 4 || new Set(s.retirements.map(r => r.taskId)).size !== s.retirements.length) fail('退役审计无效');
+  for (const r of s.retirements) {
+    if (!Object.hasOwn(HISTORY_TEST_RECORDS, r.taskId) || r.record?.id !== r.taskId || r.record?.title !== HISTORY_TEST_RECORDS[r.taskId] || r.kind !== 'user-requested-abandonment' || r.remoteStatus !== 'remote_status_unknown') fail('退役审计无效');
+    normalize(r.record);
+    validateRetirementAuthorization(r.authorization);
+    if (!r.backup?.verified || !sha256Hex.test(r.backup.digest ?? '') || typeof r.backup.id !== 'string' || typeof r.at !== 'string' || !Number.isInteger(r.record.revision) || r.record.revision < 1 || !Array.isArray(r.record.log) || !['handed_off','submission_unknown'].includes(r.record.status) || r.record.receipt || r.record.restoreConflict) fail('退役审计证据不完整');
+  }
   for (const t of [...s.tasks, ...s.archives]) {
     normalize(t);
     if (typeof t.id !== 'string' || !Number.isInteger(t.revision) || t.revision < 1 || !STATES.includes(t.status) || !Array.isArray(t.log)) fail('任务记录无效');
@@ -367,6 +387,7 @@ export function migrateState(raw) {
     if (t.xhs?.attempt && ['draft', 'ready'].includes(t.status)) fail('存在执行记录不能恢复成草稿');
     validateStoredMeta(t);
   }
+  if ([...s.tasks, ...s.archives].some(t => s.retirements.some(r => r.taskId === t.id))) fail('退役任务不能同时存在于可操作记录');
   if (new Set([...s.tasks, ...s.archives].map((t) => t.id)).size !== s.tasks.length + s.archives.length) fail('任务 ID 重复');
   for (const p of s.profiles) if (typeof p.id !== 'string' || p.platform !== 'xhs' || typeof p.nickname !== 'string' || !['user_attested_personal_binding', 'visible_platform_stable_id'].includes(p.evidence)) fail('账号配置无效');
   return s;
@@ -379,6 +400,16 @@ export function exportBackup(state) {
 export function restoreBackup(current, backup) {
   if (backup?.format !== 'social-publish-backup' || backup.version !== 1 || ![1, 3, 4].includes(backup.state?.version)) fail('备份格式或版本不支持');
   const incoming = migrateState(backup.state), s = migrateState(current);
+  for (const r of incoming.retirements) {
+    const existing = s.retirements.find(x => x.taskId === r.taskId);
+    if (existing && !equal(existing, r)) fail('退役审计冲突；保留原始备份并人工审计');
+    const localRecord = [...s.tasks, ...s.archives].find(t => t.id === r.taskId);
+    if (localRecord && !equal(localRecord, r.record)) fail('退役审计与当前记录冲突；不能丢失任何执行证据');
+    if (!existing) s.retirements.push(structuredClone(r));
+  }
+  const retiredIds = new Set(s.retirements.map(r => r.taskId));
+  s.tasks = s.tasks.filter(t => !retiredIds.has(t.id));
+  s.archives = s.archives.filter(t => !retiredIds.has(t.id));
   const findExisting = (id) => s.tasks.find((x) => x.id === id) ?? s.archives.find((x) => x.id === id);
   const removeExisting = (id) => {
     s.tasks = s.tasks.filter((x) => x.id !== id);
@@ -390,9 +421,15 @@ export function restoreBackup(current, backup) {
     ...incoming.archives.map((t) => ({t, archived: true})),
   ];
   for (const {t, archived} of entries) {
+    if (s.retirements.some(r => r.taskId === t.id)) {
+      const retired = s.retirements.find(r => r.taskId === t.id);
+      if (!equal(retired.record, t)) fail('退役任务与恢复记录冲突；不能覆盖审计或恢复发送');
+      continue;
+    }
     const existing = findExisting(t.id);
     const existingArchived = existing ? s.archives.includes(existing) : false;
     if (!existing) {
+      if (duplicate(s, t)) fail('恢复记录与现有或退役稿件重复');
       if (archived) {
         if (s.archives.length >= MAX_ARCHIVES) fail('归档容量已满，请导出备份');
         s.archives.push(t);
@@ -448,6 +485,11 @@ export function previewRestore(current, backup) {
   const entries = [...incoming.tasks.map((t) => ({t, archived: false})), ...incoming.archives.map((t) => ({t, archived: true}))];
   let activeConflicts = 0, archivedConflicts = 0;
   for (const {t, archived} of entries) {
+    if (s.retirements.some(r => r.taskId === t.id)) {
+      const retired = s.retirements.find(r => r.taskId === t.id);
+      if (!equal(retired.record, t)) fail('退役任务与恢复记录冲突；不能覆盖审计或恢复发送');
+      continue;
+    }
     const existing = findExisting(t.id);
     if (!existing) {
       if (archived) counts.newArchives++; else counts.newTasks++;
@@ -735,6 +777,7 @@ export function reduce(state, cmd, env = {id: () => crypto.randomUUID(), now: ()
   const s = migrateState(state);
   const now = env.now();
   if (cmd.type === 'restore') return restoreBackup(s, cmd.backup);
+  if (cmd.type === 'history_retire') return retireHistory(s, cmd, now, equal);
 
   if (cmd.type === 'profile_save') {
     const i = cmd.identity;
@@ -806,6 +849,26 @@ export function reduce(state, cmd, env = {id: () => crypto.randomUUID(), now: ()
     return addImportedCandidates(s, candidates, env, now);
   }
 
+  if (cmd.type === 'agent_import') {
+    // Internal native-controller command, deliberately absent from panel allowlist.
+    const a = cmd.authorization;
+    if (!a || a.intent !== 'fill_only' || a.scope !== 'single_xhs_draft' || a.source !== 'authenticated_local_caller_delegation' || typeof a.id !== 'string' || typeof a.userInstruction !== 'string') fail('缺少单篇委托授权');
+    const pkg = validateTaskPackage(cmd.package);
+    if (pkg.tasks.length !== 1 || pkg.tasks[0].platform !== 'xhs' || pkg.tasks[0].images.length !== 1) fail('仅单篇小红书单图');
+    const p = resolveProfileRef(s, pkg.tasks[0].profile, '委托账号');
+    if (p.sessionId !== cmd.sessionId || !['visible_platform_stable_id', 'user_attested_personal_binding'].includes(p.evidence)) fail('须由本人先确认当前会话账号');
+    const ids = new Set(s.tasks.map(t => t.id));
+    const next = importPackage(s, pkg, env, now);
+    const added = next.tasks.filter(t => !ids.has(t.id));
+    if (added.length !== 1) fail('重复内容未导入');
+    const t = added[0];
+    assertWriteAllowed(next, t);
+    if (locked(next, t)) fail('该账号已有交接中或未知任务；禁止导入替身稿');
+    if (preflight(t).length) fail('文案预检失败');
+    t.agentAuthorization = structuredClone(a);
+    t.log.push({at: now, event: 'agent_delegated_fill_only_authorized', authorizationId: a.id, source: a.source});
+    return next;
+  }
   if (cmd.type === 'import_package') return importPackage(s, cmd.package, env, now);
 
   if (cmd.type === 'proposal_add') {
@@ -946,7 +1009,7 @@ export function reduce(state, cmd, env = {id: () => crypto.randomUUID(), now: ()
       if (cmd.account !== t.account || cmd.platform !== t.platform || cmd.revision !== t.revision || cmd.reviewed !== true) fail('请确认平台、账号和当前稿件版本');
       if (preflight(t).length) fail(preflight(t).join('；'));
       if (cmd.preview) verifyPreview(s, t, cmd.preview);
-      t.confirmation = {platform: t.platform, account: t.account, revision: t.revision, ...(cmd.preview ? {preview: structuredClone(cmd.preview)} : {})};
+      t.confirmation = {platform: t.platform, account: t.account, revision: t.revision, ...(cmd.preview ? {preview: structuredClone(cmd.preview)} : {}), ...(cmd.agentAuthorizationId && t.agentAuthorization?.id === cmd.agentAuthorizationId ? {source: 'authenticated_local_caller_delegation', authorizationId: cmd.agentAuthorizationId} : {})};
       t.status = 'ready';
       log('revision_confirmed');
       break;

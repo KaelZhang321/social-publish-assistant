@@ -1,5 +1,7 @@
 import {createStore, MAX_FILE_BYTES, APP_VERSION, ADAPTER_VERSION, ERROR_CODES, errorCodeFor, previewSnapshot, assertWriteAllowed, equal, validateTaskPackage, agentSummary, canonical, PLATFORM_RULES} from './core.js';
 import {xhsDOM} from './xhs-dom.js';
+import {createAgentFill, AGENT_FILL_ACTIONS} from './agent-fill.js';
+import {HISTORY_ACTIONS, HISTORY_TEST_RECORDS, retirementSnapshot, validateRetirementAuthorization} from './history-retirement.js';
 import {XHS_ORIGIN, trustedSender, validateTarget, validateBinding} from './xhs-contract.js';
 import {NATIVE_HOST, NATIVE_PROTOCOL, configureBridge, connectBridge, reconnectBridge, bridgeStatus} from './native-bridge.js';
 
@@ -95,7 +97,7 @@ async function handleHealth() {
     if (!m.preview || !equal(m.preview, prepared.preview)) throw new Error('账号配置或预览已变化，请重新检查并预览');
     let state = await dispatch({type: 'list'}), t = state.tasks.find((t) => t.id === m.id), p = state.profiles.find((p) => p.id === t.accountProfileId);
     const b = {preview: m.preview, id: t.id, revision: t.revision, account: t.account, tabId: m.tabId, url: m.url, identity: {nickname: p.nickname, stableId: p.stableId}, bindingMode: p.evidence === 'visible_platform_stable_id' ? 'strict_stable_id' : 'personal_manual', identityEvidence: p.evidence, personalAttested: true, localAccountId: p.id};
-    await dispatch({type: 'confirm', id: t.id, revision: t.revision, account: t.account, platform: 'xhs', reviewed: true, preview: m.preview});
+    await dispatch({type: 'confirm', id: t.id, revision: t.revision, account: t.account, platform: 'xhs', reviewed: true, preview: m.preview, agentAuthorizationId: m.agentAuthorizationId});
     await handle({...b, type: 'xhs_bind_request'});
     return handle({...b, type: 'xhs_fill', image: m.image});
   }
@@ -177,16 +179,18 @@ async function handleHealth() {
 
 // ---------------------------------------------------------------------------
 // Restricted agent actions over the local native bridge.
-// Files/packages may flow in, but every state-changing task action still needs
-// an explicit click in the side panel. Responses never contain private text.
+// Generic state mutation stays forbidden. Explicit delegated XHS single-draft
+// actions use a media-bound one-shot controller; preview/readback are private.
 // ---------------------------------------------------------------------------
 
-const AGENT_ACTIONS = ['ping', 'capabilities', 'task.package.propose', 'task.package.list', 'result.summary'];
+const AGENT_ACTIONS = [...HISTORY_ACTIONS, 'ping', 'capabilities', 'task.package.propose', 'task.package.list', 'result.summary', ...AGENT_FILL_ACTIONS];
+const agentFill = createAgentFill({dispatch, handle, session});
 const AGENT_PROTOCOL = 'spa-agent/1';
 const FORBIDDEN_ACTIONS = ['task.import', 'task.confirm', 'task.handoff', 'task.fill', 'task.receipt', 'task.reconcile', 'task.restore', 'task.archive', 'conflict.resolve', 'settings.change'];
 const agentHits = [];
 const proposeHits = [];
 let lastAgentError = null;
+let retirementPermit = null;
 
 function rateLimited(hits, limit, windowMs) {
   const now = Date.now();
@@ -201,7 +205,7 @@ const agentFail = (base, code, what, next) => ({...base, ok: false, code, proble
 async function handleAgentRequest(message) {
   const base = {protocol: AGENT_PROTOCOL, requestId: typeof message?.requestId === 'string' ? message.requestId.slice(0, 128) : ''};
   if (rateLimited(agentHits, 60, 60000)) return agentFail(base, 'RATE_LIMITED', '原生桥请求过于频繁', '等待一分钟后再试');
-  if (message?.protocol !== base.protocol) return agentFail(base, 'UNSUPPORTED_PROTOCOL', '调用协议版本不受支持', '升级插件与 CLI 到 0.5.0');
+  if (message?.protocol !== base.protocol) return agentFail(base, 'UNSUPPORTED_PROTOCOL', '调用协议版本不受支持', '升级插件与 CLI 到 0.6.0');
   const action = message?.action;
   const params = message?.params ?? {};
   if (typeof action !== 'string' || !AGENT_ACTIONS.includes(action)) {
@@ -210,6 +214,20 @@ async function handleAgentRequest(message) {
   }
   if (!params || typeof params !== 'object' || Array.isArray(params)) return agentFail(base, 'INVALID_REQUEST', '参数必须是对象', '查看 docs/protocol/agent-protocol-v1.md');
   try {
+    if (action === 'xhs.history.prepare') {
+      if (Object.keys(params).some(k => k !== 'authorization')) throw Error('清理参数无效');
+      const authorization = validateRetirementAuthorization(params.authorization);
+      const snapshot = retirementSnapshot(await dispatch({type:'list'}));
+      retirementPermit = {id:crypto.randomUUID(),snapshot,authorization,at:Date.now()};
+      return {...base,ok:true,code:'OK',planId:retirementPermit.id,backupPayload:{format:'social-publish-backup',version:1,state:snapshot.state},records:[...snapshot.state.tasks,...snapshot.state.archives].filter(t => Object.hasOwn(HISTORY_TEST_RECORDS,t.id)).map(t => ({id:t.id,revision:t.revision,title:t.title}))};
+    }
+    if (action === 'xhs.history.retire') {
+      if (Object.keys(params).some(k => !['planId','_hostBackup'].includes(k)) || !retirementPermit || params.planId !== retirementPermit.id || Date.now()-retirementPermit.at>300000) throw Error('清理计划失效；重新生成并备份');
+      const permit = retirementPermit; retirementPermit = null;
+      const state = await dispatch({type:'history_retire',snapshot:permit.snapshot,authorization:permit.authorization,backup:params._hostBackup});
+      return {...base,ok:true,code:'OK',retiredCount:state.retirements.length,remoteStatus:'remote_status_unknown'};
+    }
+    if (AGENT_FILL_ACTIONS.includes(action)) return {...base, ok: true, code: 'OK', ...await agentFill(action, params)};
     if (action === 'ping') return {...base, ok: true, code: 'OK', extensionVersion: APP_VERSION, host: NATIVE_HOST};
     if (action === 'capabilities') {
       return {...base, ok: true, code: 'OK', extensionVersion: APP_VERSION, host: NATIVE_HOST, actions: AGENT_ACTIONS.filter((a) => a !== 'ping'), forbidden: FORBIDDEN_ACTIONS, capabilities: {autoSubmit: false, platformApi: false, network: false}, adapterVersion: ADAPTER_VERSION, errorCodes: Object.keys(ERROR_CODES), userApprovalRequired: ['task.import'], platforms: PLATFORM_RULES};
@@ -237,11 +255,17 @@ async function handleAgentRequest(message) {
     return {...base, ok: true, code: 'OK', proposalId: saved?.id ?? proposalId, duplicate: !!saved && saved.id !== proposalId, taskCount: pkg.tasks.length, requiresUserApproval: true, next: '请在插件侧栏“待发布”中核对任务包并点击“导入为草稿”'};
   } catch (error) {
     lastAgentError = {action, code: 'INTERNAL', message: String(error?.message ?? error).slice(0, 200)};
-    return agentFail(base, 'INTERNAL', error?.message ?? '内部错误', '稍后重试或由用户在侧栏手动处理');
+    const failure = agentFail(base, 'INTERNAL', error?.message ?? '内部错误', '停止；在侧栏检查现场与执行记录，未知不得重试');
+    if (['xhs.draft.fill','xhs.history.retire'].includes(action)) failure.problem.possibleWrite = true;
+    return failure;
   }
 }
 
-configureBridge(handleAgentRequest);
+configureBridge((message) => {
+  const run = tail.then(() => handleAgentRequest(message));
+  tail = run.catch(() => {});
+  return run;
+});
 connectBridge();
 chrome.runtime.onStartup?.addListener(() => connectBridge(true));
 chrome.runtime.onInstalled?.addListener(() => connectBridge(true));

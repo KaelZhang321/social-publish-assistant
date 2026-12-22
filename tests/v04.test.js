@@ -281,7 +281,7 @@ test('result export and agent summary are layered, redacted by default, and neve
   assert.equal(full.tasks[0].body, '秘密正文');
   assert.equal(full.tasks[0].account, 'demo_account');
   const diag = diagnostic(s);
-  assert.equal(diag.version, '0.5.0');
+  assert.equal(diag.version, '0.6.0');
   assert.equal(diag.schema, 4);
   assert.equal(JSON.stringify(diag).includes('秘密'), false);
 });

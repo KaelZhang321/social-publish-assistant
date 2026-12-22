@@ -246,7 +246,7 @@ def run():
                 with page.expect_download() as info:
                     page.get_by_role('button', name='导出脱敏诊断', exact=True).click()
                 diag = json.loads(Path(info.value.path()).read_text(encoding='utf-8'))
-                assert diag['version'] == '0.5.0' and diag['schema'] == 4
+                assert diag['version'] == '0.6.0' and diag['schema'] == 4
                 dj = json.dumps(diag, ensure_ascii=False)
                 for secret in ['X 合成正文', 'demo_account', '合成账号', '冲突正文']:
                     assert secret not in dj, secret

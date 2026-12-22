@@ -10,9 +10,9 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 
 const HOST_NAME = 'com.kael.social_publish_assistant';
-const HOST_VERSION = '0.5.0';
+const HOST_VERSION = '0.6.0';
 const PROTOCOL = 'spa-agent/1';
-const ALLOWED_ACTIONS = new Set(['ping', 'capabilities', 'task.package.propose', 'task.package.list', 'result.summary']);
+const ALLOWED_ACTIONS = new Set(['ping', 'capabilities', 'task.package.propose', 'task.package.list', 'result.summary', 'xhs.media.put', 'xhs.draft.import', 'xhs.draft.preview', 'xhs.draft.fill', 'xhs.history.prepare', 'xhs.history.retire']);
 const MAX_SOCKET_LINE = 900_000; // must fit Chrome's 1 MB host->browser native message limit
 const REQUEST_TIMEOUT_MS = 20_000;
 const AUDIT_MAX_BYTES = 256 * 1024;
@@ -43,6 +43,7 @@ function audit(entry) {
 // ---------------------------------------------------------------------------
 let extensionReady = false;
 let stdinClosed = false;
+const retirementBackups = new Map();
 const pending = new Map(); // requestId -> {socket, timer, action, startedAt}
 
 function sendNative(message) {
@@ -84,6 +85,25 @@ function handleExtensionMessage(raw) {
   pending.delete(message.requestId);
   clearTimeout(entry.timer);
   const response = message.response && typeof message.response === 'object' ? message.response : {ok: false, code: 'INVALID_RESPONSE', problem: {what: '扩展返回无效响应', possibleWrite: false, next: '重试或在侧栏操作'}};
+  if (entry.action === 'xhs.history.prepare' && response.ok === true) {
+    try {
+      const id = crypto.randomUUID();
+      const directory = path.join(DIR, 'history-backups');
+      fs.mkdirSync(directory, {recursive:true,mode:0o700});
+      if (fs.lstatSync(directory).isSymbolicLink()) throw Error('backup directory symlink');
+      fs.chmodSync(directory,0o700);
+      const file = path.join(directory,id+'.json');
+      const bytes = Buffer.from(JSON.stringify(response.backupPayload));
+      const fd = fs.openSync(file,'wx',0o600);
+      try {fs.writeFileSync(fd,bytes);fs.fsyncSync(fd);} finally {fs.closeSync(fd);}
+      if (!fs.readFileSync(file).equals(bytes) || (fs.statSync(file).mode & 0o777)!==0o600) throw Error('backup verification failed');
+      const backup = {id,digest:crypto.createHash('sha256').update(bytes).digest('hex'),verified:true};
+      retirementBackups.clear();
+      retirementBackups.set(response.planId,{backup,at:Date.now(),file});
+      delete response.backupPayload;
+      response.backup = backup;
+    } catch { respond(entry.socket,failCode(message.requestId,'BACKUP_FAILED','完整私有备份写入或回读失败；未清理','停止并检查本地磁盘')); return; }
+  }
   respond(entry.socket, response);
   audit({action: entry.action, ok: response.ok === true, code: String(response.code ?? ''), durationMs: Date.now() - entry.startedAt});
 }
@@ -123,16 +143,30 @@ function handleSocketLine(socket, line) {
     audit({action: 'auth', ok: false, code: 'UNAUTHORIZED'});
     return;
   }
-  if (message.protocol !== PROTOCOL) { respond(socket, failCode(requestId, 'UNSUPPORTED_PROTOCOL', '调用协议版本不受支持', '升级插件与 CLI 到 0.5.0')); return; }
+  if (message.protocol !== PROTOCOL) { respond(socket, failCode(requestId, 'UNSUPPORTED_PROTOCOL', '调用协议版本不受支持', '升级插件与 CLI 到 0.6.0')); return; }
   if (!ALLOWED_ACTIONS.has(message.action)) { respond(socket, failCode(requestId, 'FORBIDDEN_ACTION', '该动作不在受限调用白名单内', '其他动作请由用户在侧栏操作')); audit({action: String(message.action).slice(0, 40), ok: false, code: 'FORBIDDEN_ACTION'}); return; }
   if (message.params !== undefined && (!message.params || typeof message.params !== 'object' || Array.isArray(message.params))) { respond(socket, failCode(requestId, 'INVALID_REQUEST', 'params 必须是对象', '查看协议文档')); return; }
   if (!requestId) { respond(socket, failCode('', 'INVALID_REQUEST', '缺少 requestId', '查看协议文档')); return; }
+  if (pending.has(requestId)) { respond(socket, failCode(requestId, 'BUSY', 'requestId 已在执行', '不要重复执行')); return; }
   if (pending.size >= 20) { respond(socket, failCode(requestId, 'BUSY', '本地桥待处理请求过多', '稍后重试')); return; }
   if (!extensionReady) { respond(socket, failCode(requestId, 'EXTENSION_UNAVAILABLE', '扩展尚未就绪', '打开插件侧栏或重新加载扩展后重试')); return; }
+  if (message.params && Object.keys(message.params).some(k=>k.startsWith('_host'))) {respond(socket,failCode(requestId,'FORBIDDEN_ACTION','禁止提供宿主内部字段','使用正式清理计划'));return;}
+  if (message.action === 'xhs.history.retire') {
+    const plan = retirementBackups.get(message.params?.planId);
+    if (!plan || Date.now()-plan.at>300000 || Object.keys(message.params).some(k=>k!=='planId')) {respond(socket,failCode(requestId,'INVALID_PLAN','没有新鲜已验证的清理备份','先 prepare'));return;}
+    try {
+      const bytes=fs.readFileSync(plan.file);
+      if (crypto.createHash('sha256').update(bytes).digest('hex')!==plan.backup.digest || (fs.statSync(plan.file).mode & 0o777)!==0o600) throw Error('backup changed');
+    } catch {respond(socket,failCode(requestId,'BACKUP_FAILED','备份变化或丢失；不清理','重新 prepare'));return;}
+    retirementBackups.delete(message.params.planId);
+    message.params={...message.params,_hostBackup:plan.backup};
+  }
   const timer = setTimeout(() => {
     if (!pending.has(requestId)) return;
     pending.delete(requestId);
-    respond(socket, failCode(requestId, 'EXTENSION_TIMEOUT', '扩展在 20 秒内没有响应', '确认扩展正在运行后重试'));
+    const failure = failCode(requestId, 'EXTENSION_TIMEOUT', '扩展在 20 秒内没有响应', '只读核对现场，不要重试写入');
+    failure.problem.possibleWrite = ['xhs.draft.fill','xhs.draft.import','xhs.history.retire'].includes(message.action);
+    respond(socket, failure);
     audit({action: message.action, ok: false, code: 'EXTENSION_TIMEOUT', durationMs: REQUEST_TIMEOUT_MS});
   }, REQUEST_TIMEOUT_MS);
   pending.set(requestId, {socket, timer, action: message.action, startedAt: Date.now()});
@@ -195,7 +229,12 @@ async function startServer() {
 function shutdown() {
   if (server) { try { server.close(); } catch {} }
   if (ownsSocket) { try { fs.unlinkSync(SOCKET_PATH); } catch {} }
-  for (const [id, entry] of pending) { clearTimeout(entry.timer); respond(entry.socket, failCode(id, 'EXTENSION_UNAVAILABLE', '原生宿主已退出', '重新打开扩展后重试')); }
+  for (const [id, entry] of pending) {
+    clearTimeout(entry.timer);
+    const failure = failCode(id, 'EXTENSION_UNAVAILABLE', '原生宿主已退出', '只读核对现场，不要重试写入');
+    failure.problem.possibleWrite = ['xhs.draft.fill', 'xhs.draft.import', 'xhs.history.retire'].includes(entry.action);
+    respond(entry.socket, failure);
+  }
   pending.clear();
   process.exit(0);
 }

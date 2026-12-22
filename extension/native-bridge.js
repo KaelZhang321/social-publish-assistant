@@ -71,7 +71,7 @@ export function connectBridge(force = false) {
     requestCount++;
     Promise.resolve()
       .then(() => handler(message))
-      .catch((error) => ({ok: false, code: 'INTERNAL', problem: {what: error?.message ?? '内部错误', possibleWrite: false, next: '稍后重试或由用户在侧栏操作'}}))
+      .catch((error) => ({ok: false, code: 'INTERNAL', problem: {what: error?.message ?? '内部错误', possibleWrite: ['xhs.draft.fill', 'xhs.draft.import', 'xhs.history.retire'].includes(message.action), next: '只读核对现场；未知不得重试'}}))
       .then((response) => {
         try { port?.postMessage({type: 'agent_response', requestId: message.requestId, response}); } catch {}
       });

@@ -211,3 +211,31 @@ TMPDIR=/your/scratch CHROME_BIN='/path/to/chrome-for-testing' python3 scripts/na
 
 - 真机调试过程在小红书账号草稿箱留下多条测试草稿（图片为测试图，无标题/正文，均未发布）；最新一条“真机适配测试稿3”已填入标题/正文/图片，等待用户检查后决定保留、手动发布或删除。
 - 前两轮失败任务已通过“现场核对后归档留证”归档进扩展 `archives`；最新成功任务为“已填入创作中心，尚未发布”，账号处于正常串行锁定，用户发布并记录回执或对账后可解除。
+
+## v0.6.0 测试与交付证据（2026-12-22）
+
+### 范围
+
+v0.6.0 新增明确委托的单篇小红书受限填入通道（`xhs.media.put` / `xhs.draft.import` / `xhs.draft.preview` / `xhs.draft.fill`），并补齐独立的规格复审、质量审查与修复复审。未新增 Chrome 权限、CSP 变更、网络访问或存储 schema；`APP_VERSION`、manifest、package、native host 与桥版本统一为 `0.6.0`。
+
+### 实际执行结果
+
+| 检查 | 结果 | 证据摘要 |
+|---|---|---|
+| `npm test` | 99 passed / 0 failed | Node 回归 + 21 个真实浏览器媒体连续性场景 + 18 个编辑器连续性场景 + 5 个历史测试会话审计清理场景；需 Playwright Python 与 Chrome for Testing，缺失时失败不跳过 |
+| `npm run check` | 通过 | 全部 JS 语法、manifest 精确权限、CSP、版本 0.6.0 与 native host 清单 |
+| `npm run package` | 通过 | `dist/social-publish-assistant-0.6.0.zip`（15 个白名单文件，含 `history-retirement.js`）；`dist/social-publish-assistant-0.6.0-bridge.zip`（9 个组件文件 + BRIDGE-INSTALL.txt）；ZIP 完整性断言通过 |
+| `scripts/browser_smoke.py` | PASS | Chrome for Testing 148，四入口、人工交接、未知拒重试、备份冲突、320px、零 HTTPS/零 page error |
+| `scripts/xhs_browser_smoke.py` | PASS | 隔离小红书 fixture：健康检查、单图上传/回读、账号锁、跨面板失效、测试暂停、320px；scratch 预授予原单域 optional host，生产 JS 逐字节不变 |
+| `scripts/v04_browser_smoke.py` | PASS | 任务包 JSON+图片、提案人工导入、冲突一键处理、分页筛选、结果包与诊断 |
+| `scripts/v05_browser_smoke.py` | PASS | 回执预检、恢复预检、账号排序/删除、错误码 12 项、归档摘要/冲突审计、深浅主题、320px |
+| `scripts/history_retirement_smoke.py` | PASS | 真实 scratch MV3 worker + 认证 Unix Socket：四个精确具名历史测试任务、目录 0700/文件 0600 新鲜完整备份、陈旧快照/伪造宿主凭据拒绝、仅移出四项并保留完整 `retirements[]` 审计、重复拒绝、恢复不复活、平台写入 0 |
+| `scripts/agent_fill_smoke.py` | PASS | 真实 scratch MV3 → 原生宿主 → 认证 Unix Socket → 固定 DOM 适配器：分块单图真实解码、已有合成个人声明复用、导入审计与媒体摘要、首次 preview 冻结且换 tab/URL 拒绝、同一目标幂等、真实上传+全文回读、持久化 attempt 与二次 fill 拒绝、零提交/零平台网络 |
+| `scripts/native_bridge_smoke.py` | PASS | 生产扩展连接原生宿主、CLI ping/capabilities、坏 token/协议/禁用动作拒绝、build/validate/propose/dedupe/list、脱敏、图片提案拒绝、MCP stdio、零 HTTPS/零 page error |
+
+### 独立评审与边界
+
+- 规格初审阻断（个人别名 UUID 锁、同授权换目标 preview）已修复并经独立规格复审 `SPEC_PASS`；质量审查发现 P1 媒体字节连续性与 Q2 编辑器 focus 恢复旧稿覆盖，均已修复，`docs/reviews/2026-12-22-authorized-ai-fill-editor-rereview.md` 结论为 `APPROVED`。
+- 四项具名历史测试会话清理（`xhs.history.prepare` / `xhs.history.retire`）仅提供 CLI/原生桥受限动作，无侧栏通用删除入口；新鲜私有完整备份失败、计划过期、快照变化或备份摘要/权限变化都不清理。完整原始文本仍保留在本机私有审计与备份中（非安全擦除），不声明远端未发布；一次发布动作本版未实现。
+- 所有新增浏览器测试仅使用 Chrome for Testing 与 scratch profile / 本地 fixture；本机日常 Chrome 未重载、真实账号未填入、未发布、未操作真实草稿箱或未知锁。
+- 平台真实首篇委托填入/发布、原生权限弹窗与桌面工具栏侧栏仍待用户验收；X 真实人工交接测试仍未完成确认。

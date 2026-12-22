@@ -1,8 +1,8 @@
 {
  "manifest_version": 3,
  "name": "社媒发布助手 · 人工交接",
- "version": "0.5.0",
- "description": "本地任务队列、AI 任务包、适配健康只读检查、人工交接、用户回执与本地原生桥。不自动发帖。",
+ "version": "0.6.0",
+ "description": "本地任务队列、AI 任务包、受限 AI 单篇填入、适配健康只读检查、人工交接、用户回执与本地原生桥。不自动发帖。",
  "minimum_chrome_version": "116",
  "permissions": [
   "storage",

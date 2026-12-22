@@ -30,7 +30,7 @@ function bridgeRequest(action, params = {}, timeoutMs = 25000) {
   return new Promise((resolve) => {
     let token;
     try { token = fs.readFileSync(TOKEN_PATH, 'utf8').trim(); } catch {
-      resolve(failResult('EXTENSION_UNAVAILABLE', '找不到本地桥令牌：请先运行 scripts/install_native_host.py，并加载 0.5.0 扩展', '运行安装脚本并重载扩展后重试'));
+      resolve(failResult('EXTENSION_UNAVAILABLE', '找不到本地桥令牌：请先运行 scripts/install_native_host.py，并加载 0.6.0 扩展', '运行安装脚本并重载扩展后重试'));
       return;
     }
     if (!token) { resolve(failResult('EXTENSION_UNAVAILABLE', '本地桥令牌为空', '重新运行安装脚本')); return; }
@@ -41,7 +41,7 @@ function bridgeRequest(action, params = {}, timeoutMs = 25000) {
     const finish = (result) => { if (settled) return; settled = true; socket.destroy(); resolve(result); };
     socket.setEncoding('utf8');
     socket.setTimeout(timeoutMs, () => finish(failResult('EXTENSION_TIMEOUT', '本地桥响应超时', '确认扩展侧栏已打开并重载扩展')));
-    socket.on('error', () => finish(failResult('EXTENSION_UNAVAILABLE', '本地桥未运行或未安装', '运行 scripts/install_native_host.py，加载 0.5.0 扩展并打开一次侧栏')));
+    socket.on('error', () => finish(failResult('EXTENSION_UNAVAILABLE', '本地桥未运行或未安装', '运行 scripts/install_native_host.py，加载 0.6.0 扩展并打开一次侧栏')));
     socket.on('connect', () => {
       socket.write(`${JSON.stringify({token, protocol: PROTOCOL, requestId, action, params})}\n`);
     });

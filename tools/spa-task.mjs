@@ -10,6 +10,7 @@ import {validateTaskPackage, preflight, APP_VERSION} from '../extension/core.js'
 
 const PROTOCOL = 'spa-agent/1';
 const MAX_PACKAGE_BYTES = 512000;
+const FILL_ACTIONS = ['xhs.media.put','xhs.draft.import','xhs.draft.preview','xhs.draft.fill','xhs.history.prepare','xhs.history.retire'];
 
 function runtimeDir() {
   const override = process.env.SPA_BRIDGE_DIR?.trim();
@@ -55,12 +56,14 @@ function validatePackageFile(file) {
 function callBridge(action, params = {}, timeoutMs = 25000) {
   return new Promise((resolve) => {
     let token;
-    try { token = fs.readFileSync(TOKEN_PATH, 'utf8').trim(); } catch { cliError('EXTENSION_UNAVAILABLE', '找不到本地桥令牌：请先运行 scripts/install_native_host.py，并加载 0.5.0 扩展', '运行安装脚本后重试'); }
+    try { token = fs.readFileSync(TOKEN_PATH, 'utf8').trim(); } catch { cliError('EXTENSION_UNAVAILABLE', '找不到本地桥令牌：请先运行 scripts/install_native_host.py，并加载 0.6.0 扩展', '运行安装脚本后重试'); }
     if (!token) cliError('EXTENSION_UNAVAILABLE', '本地桥令牌为空', '重新运行安装脚本');
     const requestId = crypto.randomUUID();
     const socket = net.createConnection(SOCKET_PATH);
     let buffer = '';
     let settled = false;
+    let sent = false;
+    const possibleWrite = () => sent && ['xhs.draft.fill','xhs.draft.import','xhs.history.retire'].includes(action);
     const finish = (result, code = 0) => {
       if (settled) return;
       settled = true;
@@ -68,9 +71,10 @@ function callBridge(action, params = {}, timeoutMs = 25000) {
       print(result, code);
     };
     socket.setEncoding('utf8');
-    socket.setTimeout(timeoutMs, () => finish({protocol: PROTOCOL, requestId, ok: false, code: 'EXTENSION_TIMEOUT', problem: {what: '本地桥响应超时', possibleWrite: false, next: '确认扩展侧栏已打开并重载扩展'}}, 1));
-    socket.on('error', () => finish({protocol: PROTOCOL, requestId, ok: false, code: 'EXTENSION_UNAVAILABLE', problem: {what: '本地桥未运行或未安装', possibleWrite: false, next: '运行 scripts/install_native_host.py，加载 0.5.0 扩展并打开一次侧栏'}}, 1));
+    socket.setTimeout(timeoutMs, () => finish({protocol: PROTOCOL, requestId, ok: false, code: 'EXTENSION_TIMEOUT', problem: {what: '本地桥响应超时', possibleWrite: possibleWrite(), next: '只读核对现场，不要重试写入'}}, 1));
+    socket.on('error', () => finish({protocol: PROTOCOL, requestId, ok: false, code: 'EXTENSION_UNAVAILABLE', problem: {what: '本地桥连接错误', possibleWrite: possibleWrite(), next: '若请求已发出则只读核对现场，不要重试写入'}}, 1));
     socket.on('connect', () => {
+      sent = true;
       socket.write(`${JSON.stringify({token, protocol: PROTOCOL, requestId, action, params})}\n`);
     });
     socket.on('data', (chunk) => {
@@ -78,10 +82,10 @@ function callBridge(action, params = {}, timeoutMs = 25000) {
       const index = buffer.indexOf('\n');
       if (index < 0) return;
       let response;
-      try { response = JSON.parse(buffer.slice(0, index)); } catch { finish({protocol: PROTOCOL, requestId, ok: false, code: 'INVALID_RESPONSE', problem: {what: '本地桥返回无效 JSON', possibleWrite: false, next: '重启扩展后重试'}}, 1); return; }
+      try { response = JSON.parse(buffer.slice(0, index)); } catch { finish({protocol: PROTOCOL, requestId, ok: false, code: 'INVALID_RESPONSE', problem: {what: '本地桥返回无效 JSON', possibleWrite: possibleWrite(), next: '只读核对现场，不要重试写入'}}, 1); return; }
       finish(response, response.ok === true ? 0 : 1);
     });
-    socket.on('close', () => { if (!settled) finish({protocol: PROTOCOL, requestId, ok: false, code: 'EXTENSION_UNAVAILABLE', problem: {what: '本地桥连接已关闭', possibleWrite: false, next: '打开扩展侧栏后重试'}}, 1); });
+    socket.on('close', () => { if (!settled) finish({protocol: PROTOCOL, requestId, ok: false, code: 'EXTENSION_UNAVAILABLE', problem: {what: '本地桥连接已关闭', possibleWrite: possibleWrite(), next: '只读核对现场，不要重试写入'}}, 1); });
   });
 }
 
@@ -97,8 +101,9 @@ function usage() {
       'spa-task.mjs validate <package.json>',
       'spa-task.mjs build <input.json> --out <package.json> [--tool opencode] [--version 1.0.0]',
       'spa-task.mjs propose <package.json>',
+      'spa-task.mjs request <restricted-request.json>',
     ],
-    rule: '智能体只能生成/校验任务包、提交待确认提案、读取脱敏摘要；导入、确认、填入、回执、恢复必须由用户在插件侧栏完成。',
+    rule: '受限单篇小红书填入需明确委托、既有本人账号声明、媒体绑定与完整预览；不发布、不删除，未知不得重试。',
   });
 }
 
@@ -106,6 +111,13 @@ async function main() {
   const args = process.argv.slice(2);
   const command = args[0];
   if (!command || command === '--help' || command === 'help') usage();
+  if (command === 'request') {
+    if (!args[1]) cliError('USAGE', '缺少请求文件', 'request <restricted-request.json>');
+    const request = readJsonFile(args[1], 800000);
+    if (!request || Object.keys(request).some(k => !['action','params'].includes(k)) || !FILL_ACTIONS.includes(request.action)) cliError('FORBIDDEN_ACTION', '仅支持已列出的 xhs 受限填入/历史退役动作', '查看受限填入协议');
+    await callBridge(request.action, request.params);
+    return;
+  }
   if (command === 'ping' || command === 'capabilities' || command === 'summary' || command === 'proposals') {
     const action = command === 'proposals' ? 'task.package.list' : command === 'summary' ? 'result.summary' : command;
     await callBridge(action, {});

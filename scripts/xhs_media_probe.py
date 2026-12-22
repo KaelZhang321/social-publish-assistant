@@ -32,7 +32,7 @@ def run():
     def call(m):return panel.evaluate('(m)=>chrome.runtime.sendMessage(m)',m)
     # Pause only scheduling of the real text injection; original API, func, args and world retained.
     worker.evaluate("""() => {const native=chrome.scripting.executeScript.bind(chrome.scripting);chrome.scripting.executeScript=async options=>{if(globalThis.gateText&&options.args?.[0]?.phase==='text'){globalThis.atText=true;await new Promise(r=>globalThis.releaseText=r);}return native(options);};}""")
-    for scenario in ['normal','upload_wait','upload_to_text','final_readback','same_name_size_bytes','input_cleared','preview_only']:
+    for scenario in ['normal','upload_wait','upload_to_text','final_readback','same_name_size_bytes','input_cleared','preview_only','same_metadata_old_preview']:
      panel.evaluate('() => chrome.storage.local.clear()');page.goto(URL)
      task=call({'type':'import','tasks':[{'platform':'xhs','account':'fixture_123','title':'媒体竞态合成','body':'仅隔离fixture正文'}]})['state']['tasks'][0]
      tab=call({'type':'xhs_tabs'})['tabs'][0]
@@ -43,23 +43,30 @@ def run():
      if scenario in ['upload_wait','same_name_size_bytes','input_cleared','preview_only']:
       page.evaluate("""scenario=>{window.sameSize=scenario==='same_name_size_bytes';document.querySelector('input[type=file]').addEventListener('change',()=>{const busy=document.createElement('div');busy.className='uploading';document.body.append(busy);setTimeout(()=>{if(scenario==='input_cleared'){document.querySelector('input[type=file]').value='';window.replaced=true;}else if(scenario==='preview_only'){const c=document.createElement('canvas');c.width=1;c.height=1;document.querySelector('.upload-preview img').src=c.toDataURL();window.replaced=true;}else window.replaceMedia();busy.remove();},20);});}""",scenario)
      if scenario=='final_readback':page.evaluate("() => document.querySelector('.tiptap').addEventListener('input',()=>setTimeout(window.replaceMedia,20))")
-     worker.evaluate('(gate)=>{globalThis.gateText=gate;globalThis.atText=false;}',scenario=='upload_to_text')
+     worker.evaluate('(gate)=>{globalThis.gateText=gate;globalThis.atText=false;}',scenario in ['upload_to_text','same_metadata_old_preview'])
      message={'type':'xhs_fill',**binding,'image':{'type':'image/png','data':PNG}}
      panel.evaluate('(m)=>{window.pendingMedia=chrome.runtime.sendMessage(m);}',message)
-     if scenario=='upload_to_text':
+     if scenario in ['upload_to_text','same_metadata_old_preview']:
       until=time.monotonic()+20
       while not worker.evaluate('globalThis.atText'):
        assert time.monotonic()<until,'text scheduling gate timeout'
        time.sleep(.02)
-      page.evaluate('window.replaceMedia()');worker.evaluate('globalThis.releaseText()')
+      if scenario=='same_metadata_old_preview':
+       page.evaluate("""async()=>{const input=document.querySelector('input[type=file]'),file=input.files[0],bytes=new Uint8Array(await file.arrayBuffer());bytes[bytes.length-1]^=1;const dt=new DataTransfer();dt.items.add(new File([bytes],file.name,{type:file.type,lastModified:file.lastModified}));input.files=dt.files;window.replaced=true;}""")
+      else:page.evaluate('window.replaceMedia()')
+      before_attempt=panel.evaluate("async()=>{const {queue}=await chrome.storage.local.get('queue');return queue.tasks[0].xhs.attempt;}")
+      worker.evaluate('globalThis.releaseText()')
      response=panel.evaluate('() => window.pendingMedia')
      observed=page.evaluate("() => ({replaced:!!window.replaced,title:document.querySelector('input[placeholder*=标题]').value,body:document.querySelector('.tiptap').innerText,name:document.querySelector('input[type=file]').files[0]?.name,width:document.querySelector('.upload-preview img')?.naturalWidth})")
      persisted=call({'type':'list'})['state']['tasks'][0]
      attempt=persisted.get('xhs',{}).get('attempt',{})
-     if scenario=='normal':passed=response['ok'] and attempt.get('result')=='form_readback' and observed['body']=='仅隔离fixture正文'
+     # Clearing the input during upload is the supported Creator Center lifecycle;
+     # the byte-bound upload baseline + matching preview remains authoritative.
+     if scenario in ['normal','input_cleared']:passed=response['ok'] and attempt.get('result')=='form_readback' and observed['body']=='仅隔离fixture正文'
      else:
       passed=not response['ok'] and observed['replaced'] and persisted['status']=='submission_unknown' and attempt.get('result')!='form_readback'
       if scenario!='final_readback':passed=passed and observed['title']=='' and observed['body']==''
+      if scenario=='same_metadata_old_preview':passed=passed and all(attempt.get(k)==before_attempt.get(k) for k in ['id','revision','imageDigest','startedAt','mediaBaseline'])
       panel.reload();panel.wait_for_selector('article')
       retry=call(message);passed=passed and not retry['ok']
      results.append({'scenario':scenario,'pass':passed,'response_ok':response['ok'],'error':response.get('error'),'attempt':attempt,'observation':observed})

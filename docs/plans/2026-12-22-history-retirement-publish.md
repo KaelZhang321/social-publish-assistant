@@ -1,0 +1,10 @@
+# Auditable test-history retirement and one-shot publish — development plan
+
+Scope: local repository and isolated scratch MV3/native fixture only. No daily Chrome, production storage, platform interactions, commits or deployment.
+
+1. TDD local history retirement first. Restrict selection to the four exact historical task IDs/titles; freeze complete fresh state and exact revisions. Native host writes the fresh complete backup (including attempts/logs) under a fixed private directory, mode 0600, before accepting retirement. Fail closed on backup/staleness/storage errors.
+2. Move selected records out of working queue/archive into independent immutable retirement audit storage. Preserve full records and normalized content signatures, remote_status_unknown, explicit user-requested abandonment and delegated instruction. Do not reconcile, declare not-published, clear all storage, retry old records or permit backup resurrection. Explicit abandonment can release the selected old sessions for different content only.
+3. Exercise real isolated MV3 worker + native socket, backup bytes/permissions, stale plan, precise four-record retirement, restore/restart prevention and duplicate protection. Run full regression/check. Submit for independent specification then quality review before any daily-browser operation.
+4. Design bounded one-shot publication separately: exact account/profile/task revision/tab URL/full actual form/media baseline; explicit single-publication authorization distinct from fill-only; durable submit attempt before normal visible button interaction; all ambiguous outcomes unknown; never custom publish events, closed-shadow traversal or remote success inferred from click. A closed-shadow-only button must stop before click with a concrete user-native-click route. No production submit action is enabled until implementation, adversarial fixture tests and independent review are complete.
+
+If scope exceeds this development stage, deliver working retirement plus publication mechanism design, clearly marking submit implementation/real publication incomplete; never present a stub as publication acceptance.

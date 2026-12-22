@@ -170,7 +170,7 @@ test('MCP stdio server lists only read/propose tools and validates packages loca
   const out = run.stdout.trim().split('\n').map((line) => JSON.parse(line));
   assert.equal(out.length, 6); // notification produces no response
   const byId = Object.fromEntries(out.map((r) => [r.id, r]));
-  assert.equal(byId[1].result.serverInfo.version, '0.5.0');
+  assert.equal(byId[1].result.serverInfo.version, '0.6.0');
   const names = byId[2].result.tools.map((t) => t.name);
   assert.deepEqual(names, ['spa_capabilities', 'spa_list_proposals', 'spa_read_summary', 'spa_validate_package', 'spa_propose_package']);
   for (const forbidden of ['task.import', 'task.confirm', 'task.handoff', 'conflict.resolve', 'publish']) assert.equal(names.some((n) => n.includes(forbidden)), false);

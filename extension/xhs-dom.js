@@ -2,8 +2,10 @@
 // No page-world code, hidden state, network requests, submit clicks or shadow traversal.
 export async function xhsDOM(command) {
  let sideEffectsPossible=false;
+ const cleanup=[];
  try { return {ok:true,value:await run()}; }
  catch(error){return {ok:false,error:String(error?.message||error),sideEffectsPossible};}
+ finally{for(const dispose of cleanup)dispose();}
  async function run(){
  const fail=message=>{throw new Error(message);};
  const url=new URL(location.href);
@@ -52,7 +54,7 @@ export async function xhsDOM(command) {
  const titleSelector='input[placeholder*="标题"]';
  const bodySelector='.tiptap[contenteditable="true"], .ql-editor[contenteditable="true"], textarea.d-text';
  const imageSelector='.img.preview, .img-container img, .upload-preview img';
- const readText=e=>e instanceof HTMLInputElement||e instanceof HTMLTextAreaElement?e.value:e.innerText;
+ const readText=e=>e instanceof HTMLInputElement||e instanceof HTMLTextAreaElement?e.value:(e.innerText.trim()?e.innerText:e.textContent);
  const normalize=s=>s.replace(/\r\n/g,'\n').replace(/\n$/,'');
  const snapshot=()=>({title:readText(one(titleSelector)),body:normalize(readText(one(bodySelector))),images:all(imageSelector).map(e=>({src:e.currentSrc||e.src,loaded:e.complete&&e.naturalWidth>0}))});
  const noExisting=()=>{
@@ -98,11 +100,12 @@ const fingerprintImage=img=>{const canvas=document.createElement('canvas');canva
 // Derived only from the authorized bytes of this command, never from the live page.
 const bytesFingerprint=async()=>{
  const objectUrl=URL.createObjectURL(new Blob([bytes],{type:image.type}));
- try{const probe=new Image();probe.src=objectUrl;await probe.decode();if(!probe.naturalWidth||!probe.naturalHeight)fail('上传图片无法解码校验');return {fingerprint:fingerprintImage(probe),width:probe.naturalWidth,height:probe.naturalHeight};}
+ try{const probe=new Image();probe.src=objectUrl;await probe.decode();assertPending();if(!probe.naturalWidth||!probe.naturalHeight)fail('上传图片无法解码校验');return {fingerprint:fingerprintImage(probe),width:probe.naturalWidth,height:probe.naturalHeight};}
  finally{URL.revokeObjectURL(objectUrl);}
 };
 const validBaseline=b=>{
  if(!b||typeof b!=='object'||Array.isArray(b)||b.v!==MEDIA_BASELINE_VERSION||b.url!==command.url||!sameIdentity(b.identity,account))fail('上传媒体基线与当前页面或账号不符，停止写入');
+ if(b.digest!==undefined&&(typeof b.digest!=='string'||!/^[a-f0-9]{64}$/.test(b.digest)))fail('上传媒体基线字节摘要无效');
  const f=b.file;
  if(!f||typeof f.name!=='string'||!f.name||f.name.length>255||!['image/png','image/jpeg'].includes(f.type)||!Number.isInteger(f.size)||f.size<1||f.size>5*1024*1024||!Number.isFinite(f.lastModified))fail('上传媒体基线文件信息无效');
  if(!Number.isInteger(b.width)||!Number.isInteger(b.height)||b.width<1||b.height<1||b.width>20000||b.height>20000)fail('上传媒体基线尺寸无效');
@@ -110,13 +113,15 @@ const validBaseline=b=>{
  else if(b.mode==='structural'){if(typeof b.src!=='string'||!b.src||b.src.length>4096)fail('上传媒体基线来源无效');}
  else fail('上传媒体基线模式无效');
 };
+let uploadedFile=null;
 const assertMedia=baseline=>{
- // Real Creator Center removes or clears the upload input once the image enters the editor. Verify it only while it still carries a file; the preview pixels/dimensions remain the binding evidence.
+ // Cleared/removed controls may use the original preview evidence. A populated
+ // control must additionally retain the byte-verified immutable File reference.
  const controls=[...document.querySelectorAll('input[type="file"]')].filter(e=>!e.disabled&&(!e.accept||/image|png|jpg|jpeg/i.test(e.accept)));
  // Real Creator Center can mount a second identical image input after the first upload. Empty duplicate controls are inert; only populated controls carry file identity evidence.
  const populated=controls.filter(e=>e.files&&e.files.length);
  if(populated.length>1)fail('单图上传控件状态异常，禁止写入');
- if(populated.length===1&&(populated[0].files.length!==1||!sameFile(baseline.file,populated[0].files[0])))fail('上传文件已变化，禁止继续写入');
+ if(populated.length===1&&(populated[0].files.length!==1||!sameFile(baseline.file,populated[0].files[0])||(uploadedFile&&populated[0].files[0]!==uploadedFile)))fail('上传文件已变化，禁止继续写入');
  const images=all(imageSelector);
  if(images.length!==1)fail('单图状态已变化，禁止写入');
  const img=images[0];if(!img.complete||!img.naturalWidth)fail('单图状态已变化，禁止写入');
@@ -126,23 +131,62 @@ const assertMedia=baseline=>{
   if(current!==baseline.fingerprint)fail('预览图片与已授权上传不一致，禁止写入');
  }else if((img.currentSrc||img.src)!==baseline.src)fail('预览图片已变化，禁止写入');
 };
+// SHA-256 is the existing worker/media authorization digest, not the preview hash.
+const digestBytes=async data=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),b=>b.toString(16).padStart(2,'0')).join('');
+const selected=()=>[...document.querySelectorAll('input[type="file"]')].filter(e=>e.files?.length).map(e=>({input:e,files:[...e.files]}));
+const initialSelection=selected();
+const initialControls=[...document.querySelectorAll('input[type="file"]')].map(input=>({input,disabled:input.disabled,accept:input.accept}));
+let fileChanged=false;
+const onFileChange=e=>{if(e.target instanceof HTMLInputElement&&e.target.type==='file')fileChanged=true;};
+// Observe DOM events only; never hook page APIs or application/network state.
+if(command.phase==='text'){
+ document.addEventListener('change',onFileChange,true);document.addEventListener('input',onFileChange,true);
+ cleanup.push(()=>{document.removeEventListener('change',onFileChange,true);document.removeEventListener('input',onFileChange,true);});
+}
+const assertSelection=()=>{
+ const now=selected();
+ const controls=[...document.querySelectorAll('input[type="file"]')];
+ if(controls.length!==initialControls.length||controls.some((input,i)=>input!==initialControls[i].input||input.disabled!==initialControls[i].disabled||input.accept!==initialControls[i].accept))fail('上传控件在校验期间变化，结果未知；停止写入');
+ if(fileChanged||now.length!==initialSelection.length||now.some((s,i)=>s.input!==initialSelection[i].input||s.files.length!==initialSelection[i].files.length||s.files.some((f,j)=>f!==initialSelection[i].files[j])))fail('上传文件引用或选择状态已变化，结果未知；禁止继续写入');
+};
+// Pin both editors and their exact blank strings before any asynchronous work.
+// Whitespace-only initial drafts remain allowed, but may not change under us.
+const editors=command.phase==='text'?{title:one(titleSelector),body:one(bodySelector)}:null;
+const expectedText=editors?{title:readText(editors.title),body:readText(editors.body)}:null;
+const assertText=()=>{for(const [key,selector] of [['title',titleSelector],['body',bodySelector]])if(one(selector)!==editors[key]||readText(editors[key])!==expectedText[key])fail('标题或正文内容/节点在填入期间变化，停止覆盖');};
+const assertPending=()=>{assertBound();if(command.phase==='text'){assertSelection();blankText();assertText();assertMedia(command.baseline);}};
 const requestedBaseline=command.phase==='text'?command.baseline:null;
-if(command.phase==='text'){if(!requestedBaseline)fail('缺少上传媒体基线，禁止文本写入');validBaseline(requestedBaseline);}
+if(command.phase==='text'){if(!requestedBaseline)fail('缺少上传媒体基线，禁止文本写入');validBaseline(requestedBaseline);assertPending();}
+// Pin synchronous File identities BEFORE the first await. Every await is followed
+// by a synchronous guard; an async check must not authorize a replacement File.
 const bitmap=await createImageBitmap(new Blob([bytes],{type:image.type}));const width=bitmap.width,height=bitmap.height;bitmap.close();
-assertBound();
+assertPending();
 if(!width||!height||width>20000||height>20000||width*height>40000000)fail('图片解码尺寸无效或过大');
 if(typeof command.title!=='string'||!command.title||command.title.length>20||typeof command.body!=='string'||!command.body||command.body.length>1000)fail('图文标题/正文超限');
 const expected=await bytesFingerprint();
-assertBound();
+assertPending();
+const authorizedDigest=await digestBytes(bytes);
+assertPending();
+if(command.phase==='text'){
+ if(requestedBaseline.digest!==undefined&&requestedBaseline.digest!==authorizedDigest)fail('上传媒体字节摘要与授权不符，停止写入');
+ // Files are immutable. Verify this pinned reference's bytes once, then retain
+ // identity checks synchronously before every field and final readback.
+ if(initialSelection.length){
+  if(initialSelection.length!==1||initialSelection[0].files.length!==1)fail('单图文件选择异常');
+  const buffer=await initialSelection[0].files[0].arrayBuffer();assertPending();
+  const selectedDigest=await digestBytes(buffer);assertPending();
+  if(selectedDigest!==authorizedDigest)fail('当前上传文件字节与授权摘要不符，禁止继续写入');
+ }
+}
 if(expected.width!==width||expected.height!==height)fail('图片解码尺寸不一致，停止');
 if(command.phase==='upload'){
  const file=new File([bytes],image.type==='image/png'?'cover.png':'cover.jpg',{type:image.type});
- const baseline={v:MEDIA_BASELINE_VERSION,url:location.href,identity:{nickname:account.nickname,stableId:account.stableId},mode:'pixel',fingerprint:expected.fingerprint,width,height,file:fileFingerprint(file)};
+ const baseline={v:MEDIA_BASELINE_VERSION,url:location.href,identity:{nickname:account.nickname,stableId:account.stableId},digest:authorizedDigest,mode:'pixel',fingerprint:expected.fingerprint,width,height,file:fileFingerprint(file)};
  const transfer=new DataTransfer();transfer.items.add(file);
  // No await between this final synchronous guard and the first page mutation.
  // Real Creator Center renders title/body lazily after the first image upload; require only the upload control before writing.
- assertBound();noExisting();const input=fileControl();
- sideEffectsPossible=true;input.files=transfer.files;input.dispatchEvent(new Event('change',{bubbles:true}));
+ assertBound();noExisting();if(all(titleSelector).length>1||all(bodySelector).length>1)fail('编辑器字段不唯一，停止上传');const input=fileControl();
+ sideEffectsPossible=true;input.files=transfer.files;uploadedFile=input.files[0];input.dispatchEvent(new Event('change',{bubbles:true}));
  const until=Date.now()+15000;
  for(;;){
   assertBound();blankText();
@@ -163,27 +207,34 @@ if(command.phase==='upload'){
 const baseline=requestedBaseline;
 if(baseline.mode==='pixel'&&baseline.fingerprint!==expected.fingerprint)fail('上传媒体基线与本次授权图片不一致，停止写入');
 if(baseline.mode!=='pixel'&&(baseline.file.size!==bytes.length||baseline.file.type!==image.type||baseline.width!==width||baseline.height!==height))fail('上传媒体基线与本次授权图片不一致，停止写入');
-const assertUploaded=()=>assertMedia(baseline);
-assertBound();blankText();assertUploaded();
-const write=(element,value)=>{
- if(element instanceof HTMLInputElement||element instanceof HTMLTextAreaElement){Object.getOwnPropertyDescriptor(element instanceof HTMLInputElement?HTMLInputElement.prototype:HTMLTextAreaElement.prototype,'value').set.call(element,value);element.dispatchEvent(new Event('input',{bubbles:true}));element.dispatchEvent(new Event('change',{bubbles:true}));}
- else {
-  // Real Creator Center uses a tiptap/ProseMirror contenteditable; it only syncs state from beforeinput/input, so insert through the editing command instead of replacing DOM children.
-  element.focus();
-  const selection=window.getSelection(),range=document.createRange();range.selectNodeContents(element);selection.removeAllRanges();selection.addRange(range);
-  if(!document.execCommand('insertText',false,value)){element.replaceChildren();value.split('\n').forEach((line,i)=>{if(i)element.append(document.createElement('br'));element.append(document.createTextNode(line));});element.dispatchEvent(new Event('input',{bubbles:true}));}
-  element.dispatchEvent(new Event('change',{bubbles:true}));
+const assertUploaded=()=>{assertSelection();assertMedia(baseline);};
+const guard=()=>{assertBound();assertUploaded();assertText();};
+const write=(key,value)=>{
+ const element=editors[key];
+ guard();element.focus();guard();
+ if(element instanceof HTMLInputElement||element instanceof HTMLTextAreaElement){
+  guard();Object.getOwnPropertyDescriptor(element instanceof HTMLInputElement?HTMLInputElement.prototype:HTMLTextAreaElement.prototype,'value').set.call(element,value);
+  expectedText[key]=value;guard();
+  element.dispatchEvent(new Event('input',{bubbles:true}));guard();
+ }else{
+  // Revalidate after focus and selection: callbacks must not restore/replace a draft.
+  const selection=window.getSelection(),range=document.createRange();
+  guard();range.selectNodeContents(element);selection.removeAllRanges();selection.addRange(range);guard();
+  const inserted=document.execCommand('insertText',false,value);
+  if(inserted){expectedText[key]=value;guard();}
+  else{
+   // A failed editing command must leave the exact pre-write state intact.
+   guard();const fragment=document.createDocumentFragment();
+   value.split('\n').forEach((line,i)=>{if(i)fragment.append(document.createElement('br'));fragment.append(document.createTextNode(line));});
+   guard();element.replaceChildren(fragment);expectedText[key]=value;guard();
+   element.dispatchEvent(new Event('input',{bubbles:true}));guard();
+  }
  }
+ guard();element.dispatchEvent(new Event('change',{bubbles:true}));guard();
 };
-assertBound();blankText();assertUploaded();const titleInput=one(titleSelector);
-sideEffectsPossible=true;write(titleInput,command.title);
-// Input/change listeners can synchronously switch identity, inject risk, replace media or write a draft.
-assertBound();assertUploaded();
-if(readText(one(titleSelector))!==command.title||readText(one(bodySelector)).trim())fail('标题或正文在填入期间变化，停止覆盖');
-write(one(bodySelector),command.body);
-assertBound();assertUploaded();
-await new Promise(r=>setTimeout(r,500));
-assertBound();assertUploaded();
+guard();sideEffectsPossible=true;write('title',command.title);
+write('body',command.body);
+guard();await new Promise(r=>setTimeout(r,500));guard();
 const result=snapshot();
 if(result.title!==command.title||result.body!==command.body||result.images.length!==1||!result.images[0].loaded)fail('标题、全文或单图回读不符；结果未知，不重试');
 return {url:location.href,identity:account,page:'editor',...result,verification:'form_readback_only_not_submitted'};

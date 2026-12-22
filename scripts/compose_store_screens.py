@@ -113,13 +113,13 @@ def draw_text_block(canvas, eyebrow, title_lines, sub_lines, bullets, footer):
 
 SLIDES = [
     ('01-pending-workbench.png', 'pending.png',
-     'SOCIAL PUBLISH ASSISTANT · 0.5.0',
+     'SOCIAL PUBLISH ASSISTANT · 0.6.0',
      ['把发布流程', '变成可控的', '人工交接'],
      ['本地优先的内容发布工作台：任务队列、人工交接、', '用户回执与证据留痕，都在一个 Chrome 侧栏里完成。'],
      [('01', '任务队列与四态流转，不自动发帖'),
       ('02', '任务包导入：JSON + 单张图片'),
       ('03', '适配健康只读检查，异常不绕过'),
-      ('04', 'Orca / OpenCode / MCP 只读与提案接口')],
+      ('04', 'Orca / OpenCode / MCP：提案 + 受限单篇填入')],
      'CHROME SIDE PANEL · LOCAL-FIRST · ZERO NETWORK'),
     ('02-history-records.png', 'history.png',
      'RECORDS · EVIDENCE · AUDIT',
@@ -131,13 +131,13 @@ SLIDES = [
       ('04', '冲突审计包保留双方原始记录与日志')],
      'EVIDENCE FIRST · REDACTED BY DEFAULT'),
     ('03-health-bridge.png', 'settings_top.png',
-     'ADAPTER HEALTH · LOCAL BRIDGE · 0.5.0',
+     'ADAPTER HEALTH · LOCAL BRIDGE · 0.6.0',
      ['适配变化', '看得见，不硬闯'],
      ['只读检查小红书创作中心：页面类型、登录与风险提示、', '选择器命中与适配器版本，统一错误码贯穿界面与结果包。'],
      [('01', '适配器 xhs-dom-2 · 零写入健康检查'),
       ('02', '账号别名排序，引用中的账号不可删除'),
       ('03', '恢复前预检摘要，确认后才会写入'),
-      ('04', '本地原生桥与 MCP：只读 / 提案，无网络端口')],
+      ('04', '本地桥：提案 / 委托单篇填入，MCP 只读')],
      'READ-ONLY HEALTH CHECK · STRICT ERROR CODES'),
 ]
 

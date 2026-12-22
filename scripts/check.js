@@ -14,7 +14,7 @@ assert.deepEqual([...manifest.permissions].sort(), ['clipboardWrite', 'nativeMes
 assert.deepEqual(manifest.optional_host_permissions, ['https://creator.xiaohongshu.com/*']);
 for (const key of ['host_permissions', 'content_scripts', 'externally_connectable', 'web_accessible_resources']) assert.equal(manifest[key], undefined);
 assert.equal(manifest.version, JSON.parse(readFileSync('package.json', 'utf8')).version);
-assert.equal(manifest.version, '0.5.0');
+assert.equal(manifest.version, '0.6.0');
 assert.equal(manifest.content_security_policy.extension_pages, "script-src 'self'; object-src 'none'; connect-src 'none'");
 const hostModule = readFileSync('native-host/host.mjs', 'utf8');
 assert.match(hostModule, /com\.kael\.social_publish_assistant/);

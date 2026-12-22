@@ -136,7 +136,7 @@ def main():
         "launcher": str(launcher),
         "manifests": written,
         "runtimeDir": str(runtime),
-        "next": ["在 chrome://extensions 重载 0.5.0 扩展（会显示 nativeMessaging 权限）", "打开一次侧栏，设置页查看本地桥状态", "运行 node tools/spa-task.mjs ping 验证"],
+        "next": ["在 chrome://extensions 重载 0.6.0 扩展（会显示 nativeMessaging 权限）", "打开一次侧栏，设置页查看本地桥状态", "运行 node tools/spa-task.mjs ping 验证"],
     }, ensure_ascii=False, indent=2))
     return 0
 
