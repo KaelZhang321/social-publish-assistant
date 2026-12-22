@@ -3,21 +3,225 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>社媒发布助手 0.5.0 — 玄夜黑金的人工交接发布工作台</title>
-<meta name="description" content="Chrome MV3 本地发布工作台：任务包与图片导入、恢复冲突一键处理、适配健康只读检查、统一错误码、归档摘要导出、本地 AI 桥与 MCP 只读/提案接口；不自动发布。">
+<title>社媒发布助手 — 本地优先的人工发布工作台</title>
+<meta name="description" content="本地优先的 Chrome MV3 侧栏：任务队列、人工交接、回执与证据留痕。不自动发帖、不联网。提供本地 AI 桥与 MCP 只读/提案工具。">
 <link rel="canonical" href="https://kaelzhang321.github.io/social-publish-assistant/zh.html">
 <link rel="alternate" hreflang="en" href="https://kaelzhang321.github.io/social-publish-assistant/">
 <link rel="alternate" hreflang="zh-CN" href="https://kaelzhang321.github.io/social-publish-assistant/zh.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="社媒发布助手 — 发布可控，证据先行">
+<meta property="og:description" content="本地写稿、逐版确认、人工交接并留下可追溯证据。一个不自动发帖的 Chrome MV3 侧栏。">
+<meta property="og:image" content="https://kaelzhang321.github.io/social-publish-assistant/assets/01-pending-workbench.png">
+<link rel="icon" href="assets/icon-128.png">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<a class="skip" href="#main">跳到正文</a>
-<header><a class="brand" href="./">社媒发布助手 <span>v0.5.0</span></a><nav><a href="#capabilities">能力</a><a href="#ai">AI 协作</a><a href="#install">安装</a><a href="#privacy">隐私</a><a href="privacy-zh.html">隐私政策</a><a href="https://github.com/KaelZhang321/social-publish-assistant">源码</a><a class="lang-switch" href="index.html" lang="en">English</a></nav></header>
+<a class="skip" href="#main">跳到主要内容</a>
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="brand" href="zh.html"><img src="assets/icon-128.png" width="32" height="32" alt="">社媒发布助手 <small>v0.5.0</small></a>
+    <nav aria-label="主导航">
+      <a href="#features">能力</a>
+      <a href="#tour">界面</a>
+      <a href="#ai">AI 协作</a>
+      <a href="#install">安装</a>
+      <a href="privacy-zh.html">隐私</a>
+      <a class="lang-switch" href="index.html" lang="en">English</a>
+      <a class="nav-cta" href="https://github.com/KaelZhang321/social-publish-assistant/releases/tag/v0.5.0">下载</a>
+    </nav>
+  </div>
+</header>
 <main id="main">
-<section class="intro"><div><p class="eyebrow">开源 CHROME MV3 工作台</p><h1>稿件在本地，<br>发布由你决定。</h1><p class="lead">玄夜黑金侧栏工作台：待发布 / 新建稿件 / 发布记录 / 设置。任务包与单图导入、恢复冲突并排审计与一键处理、适配健康只读检查、回执即时预检、归档摘要 JSON/CSV、冲突审计包，以及面向 Orca / OpenCode 的本地桥与 MCP 只读/提案接口。所有发布动作仍由你点击。</p><a class="button primary" href="#install">安装与升级</a></div><aside class="boundary"><h2>不是自动群发器</h2><p>小红书单图适配仍为实验中。隔离 Chrome fixture 通过，不等于真实平台上传、填表、发布已验收。</p><p>表单回读、平台状态、作品全文与公开可见分别显示。不会把上传成功标为发布成功，不生成伪 verified 回执。</p></aside></section>
-<section id="capabilities"><h2>0.5.0 能力与证据</h2><div class="table-wrap" tabindex="0"><table><caption>本地流程已测；平台自动提交全部未支持</caption><thead><tr><th>平台</th><th>能力</th><th>验证范围</th></tr></thead><tbody><tr><th>小红书</th><td>空白普通图文页单 PNG/JPEG≤5MiB；上传媒体跨阶段基线；完整预览、填入与表单回读；管理页精确标题 + ID + 显式状态观察；适配健康只读检查</td><td>隔离 fixture 已测（含健康检查），真机实验中；用户最终手动发布</td></tr><tr><th>X</th><td>保守280预算、复制、人工入口、回执与即时预检</td><td>本地流程已测，人工提交</td></tr><tr><th>微博</th><td>2000字预算、复制、人工入口与回执</td><td>本地规则已测，人工提交</td></tr><tr><th>公众号</th><td>标题预检、复制与人工回执</td><td>本地规则已测；不连接私有脚本</td></tr><tr><th>Substack</th><td>标题预检、复制与人工回执，默认草稿意图</td><td>本地规则已测；无群发/API</td></tr></tbody></table></div><p>小红书唯一空白页自动选择，多页必须明确选。旧稿、旧图、update 页与未知参数不覆盖。真实 MIME、解码、大小、尺寸检查；无多图、长文、视频或自动提交。P2 管线与平台 API 不在本期。</p><p>0.5 新增：默认“玄夜黑金”深色 UI（可切浅色并持久化）、适配健康只读检查、12 项统一错误码、回执输入即时预检、恢复前预检摘要、归档摘要 JSON/CSV 导出（无正文、BOM、防公式注入）、独立冲突审计包、账号别名排序/引用保护删除、MCP stdio 只读/提案封装与商店上架材料。</p></section>
-<section id="ai"><h2>本地 AI 协作（Orca / OpenCode / MCP）</h2><p>外部 AI 工具通过固定宿主 <code>com.kael.social_publish_assistant</code> 的本地桥提交“待确认任务包”或读取永远脱敏的结果摘要。动作白名单仅：<code>ping / capabilities / task.package.propose / task.package.list / result.summary</code>；导入草稿、确认、填入、回执、恢复与冲突处理必须由你在侧栏点击。</p><p>新增零依赖 <code>tools/spa-mcp.mjs</code>：仅暴露 <code>spa_capabilities / spa_list_proposals / spa_read_summary / spa_validate_package / spa_propose_package</code>，不提供任何写入任务的 MCP 工具；含图片任务包返回 <code>IMAGES_REQUIRE_PANEL_IMPORT</code>，需在侧栏同时选择 JSON 与图片导入。</p><p>Unix Socket 仅当前用户可访问，随机 token 常量时间校验，20 秒超时，256KB 审计日志轮转，不开放 TCP 端口，不放宽 <code>connect-src</code>。协议与 Skill 见仓库 <code>docs/protocol/agent-protocol-v1.md</code> 与 <code>skills/social-publish-assistant/SKILL.md</code>。</p></section>
-<section id="install"><h2>安装与向导</h2><ol class="steps"><li><h3>加载 / 升级</h3><p>Chrome116+，开发者模式加载 extension/；原路径 Reload 后核对 0.5.0。可本地 <code>npm run package</code> 生成十四文件白名单扩展 ZIP（含 16/32/48/128 图标）与本地桥组件 ZIP。本地 schema 保持 v4；首次升级将 v1/v3 队列与迁移前备份原子保存，失败不覆盖旧数据。</p></li><li><h3>账号只设一次</h3><p>设置 → 连接小红书，只请求 creator.xiaohongshu.com。已有权限不再请求。本人确认当前昵称后自动建本地 UUID，无需数字ID。个人声明不是平台认证，无法区分所有同名账号；跨浏览器会话或上下文不明须重新确认。严格模式无可见稳定ID停止，不静默降级。可调整别名顺序；被任务/归档引用的账号不可删除。</p></li><li><h3>逐篇核对</h3><p>新建稿件 → 选图 → 检查并预览 → 核对账号、完整标题正文和图片 → 确认并填入（只填入，不发布）。前往平台人工发布，再用户触发一次只读结果检查。设置页可随时运行“适配健康（只读）”，零写入。</p></li><li><h3>本地桥 / MCP</h3><p>运行 <code>python3 scripts/install_native_host.py</code>，在 chrome://extensions 重新加载 0.5.0 扩展，打开一次侧栏并在设置页确认本地桥已连接，然后 <code>node tools/spa-task.mjs ping</code>；MCP 客户端可启动 <code>node tools/spa-mcp.mjs</code>。</p></li></ol><p class="warning">旧 XHS Bridge 保持停用但不卸载，不运行旧 CLI。只有新插件独立真机填表、本人发布、精确 ID 核验与工作流覆盖并经用户同意后，才允许移除旧桥；当前真机门禁未完成。</p></section>
-<section><h2>失败可恢复，但不盲目重试</h2><p>执行前持久化唯一尝试与账号锁。明确无副作用的失败可重新检查；上传后未知只能看现场和只读对账，不能靠“未发布”声明解除编辑器保护。错误分“发生什么 / 是否可能写入 / 下一步”，并统一映射到 12 项固定错误码。</p><p>恢复冲突保留双方记录并可一键三选一：确认未发布恢复草稿（需固定声明与≥10字依据）、记录人工回执（需固定声明与合法HTTPS链接）、归档留证不再发送。恢复备份前先显示只读预检摘要，确认后才写入；完成记录可归档，队列100、归档500、待确认任务包5；未知任务不能删除。版本化备份按ID合并，已发与未知不能变回可发送草稿。测试模式单平台单任务，得到结果暂停，测试帖由本人处理。</p></section>
-<section id="privacy" class="privacy"><h2>权限与隐私</h2><p>仅 storage / sidePanel / clipboardWrite / scripting / nativeMessaging 与可选 creator 单域。固定 DOM 函数只在顶层隔离世界执行；health 动作零写入。nativeMessaging 只连接固定本地宿主，不开放网络端口。无 Cookie/密码、debugger、webRequest、任意执行接口、全域监控、反检测或平台 API。一次用户触发一次有限检查，不持续轮询或全账号扫描。</p><p>图片二进制不永久保存，重启须重选。本地存储不是加密保险箱；完整备份、完整结果包、归档摘要与冲突审计包含私稿、账号或回执链接，只在本地保管。默认脱敏诊断与脱敏结果包不含正文、身份、URL或图片。所有人工回执明确未远端核验。详见 <a href="privacy-zh.html">隐私政策</a>。</p></section>
-<section><h2>验证与尚未完成</h2><p>71项 Node 回归、语法/权限/CSP/版本检查、十三文件扩展 ZIP 与桥组件 ZIP 校验；Chrome for Testing 148 上通过 v0.3 两套隔离 MV3 smoke、v0.4 浏览器 smoke、v0.5 浏览器 smoke 与原生桥端到端 smoke（含 MCP stdio）。测试 HTTPS 全部阻断，无真实发布。2026-12-21 在真实 Chrome 的创作中心完成单图上传、标题正文填入与表单回读，未点击发布。</p><p>XHS smoke 只在 scratch 副本预授予原可选单域，JS 原样。真实平台暂存/发布及远端全文/公开可见仍需用户操作验收。商店材料见 <code>store/listing.md</code>，图标与 3 张 1280×800 截图已生成；隐私政策页已部署到公网，Chrome Web Store 提交与最终审核由用户操作、以实际规则与审核结果为准。</p><div class="actions"><a class="button" href="https://github.com/KaelZhang321/social-publish-assistant#readme">完整 README</a><a class="button" href="https://github.com/KaelZhang321/social-publish-assistant/blob/main/docs/TEST-RESULTS.md">测试证据</a><a class="button" href="https://github.com/KaelZhang321/social-publish-assistant/blob/main/docs/prd/iteration-v0.5.md">v0.5 PRD</a></div></section></main><footer>原创MIT · 平台名称与商标归各自权利人，无隶属关系或防封承诺。请勿公开私稿、账号或备份。</footer></body></html>
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="container hero-grid">
+      <div class="hero-copy">
+        <p class="eyebrow">本地优先 · CHROME MANIFEST V3 扩展</p>
+        <h1 id="hero-title">稿件留在本地，<br><span>发布由你决定。</span></h1>
+        <p class="lead">社媒发布助手是一个玄夜黑金配色的 Chrome 侧栏，覆盖写稿、发布前检查、人工交接与证据留痕。导入带图片的任务包，为小红书单图草稿做填表与回读，为 X / 微博 / 公众号 / Substack 保留诚实的交接记录，并通过一个极窄的零网络桥接连接本地 AI 工具。</p>
+        <div class="actions">
+          <a class="button primary" href="https://github.com/KaelZhang321/social-publish-assistant/releases/download/v0.5.0/social-publish-assistant-0.5.0.zip">下载 v0.5.0</a>
+          <a class="button" href="https://github.com/KaelZhang321/social-publish-assistant">在 GitHub 查看源码</a>
+        </div>
+        <ul class="hero-points">
+          <li>不自动发帖、不调用平台 API、不上报任何数据。</li>
+          <li>表单回读、平台页面状态、全文核对与公开可见性分开记录。</li>
+          <li>支持 Orca / OpenCode 的本地 AI 桥，以及只读/提案型 MCP 服务。</li>
+        </ul>
+      </div>
+      <div class="hero-visual">
+        <img src="assets/01-pending-workbench.png" width="1280" height="800" alt="社媒发布助手待发布工作台：玄夜黑金界面，显示一个人工交接任务及其操作按钮。">
+      </div>
+    </div>
+  </section>
+
+  <section id="features" class="section" aria-labelledby="features-title">
+    <div class="container">
+      <div class="section-head">
+        <p class="eyebrow">为什么做它</p>
+        <h2 id="features-title">围绕责任边界做发布台，而不是追逐流量。</h2>
+        <p>很多“自动发帖”工具不告诉你内容去了哪里，也不说明是否真的发出。社媒发布助手把每一步摆到台面上：稿件写了什么、属于哪个账号、是否可能已经产生副作用、事后有什么证据。</p>
+      </div>
+      <div class="feature-grid">
+        <article class="feature-card">
+          <span class="num">01 / 队列</span>
+          <h3>四种诚实的任务状态</h3>
+          <p>草稿、已确认、已交接、已记录发布。没有你的手动操作与回执，任何任务都不会从“已填入”跳成“已发布”。</p>
+        </article>
+        <article class="feature-card">
+          <span class="num">02 / 任务包</span>
+          <h3>单张图片，本地校验</h3>
+          <p>导入带一张 PNG/JPEG 的 JSON 任务包。写入前校验 MIME 签名、真实解码、尺寸、大小与 SHA-256。</p>
+        </article>
+        <article class="feature-card">
+          <span class="num">03 / 安全</span>
+          <h3>拒绝盲目重试</h3>
+          <p>任何副作用之前，先持久化一次执行尝试与账号锁。未知结果会保持锁定，直到你在现场只读对账。</p>
+        </article>
+        <article class="feature-card">
+          <span class="num">04 / 留痕</span>
+          <h3>回执与证据</h3>
+          <p>回执链接即时预检；归档摘要支持 JSON/CSV 且不包含正文；冲突审计包保留恢复冲突双方的原始记录。</p>
+        </article>
+        <article class="feature-card">
+          <span class="num">05 / 健康</span>
+          <h3>适配健康只读检查</h3>
+          <p>检查已打开的小红书创作中心标签页：页面类型、登录或风险提示、选择器命中与适配器版本。零点击、零写入。</p>
+        </article>
+        <article class="feature-card">
+          <span class="num">06 / 权限</span>
+          <h3>最小权限</h3>
+          <p>仅 storage、sidePanel、clipboardWrite、scripting、nativeMessaging，以及一个可选小红书域。无 Cookie、无调试器、无远程代码。</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="tour" class="section section-alt" aria-labelledby="tour-title">
+    <div class="container">
+      <div class="section-head">
+        <p class="eyebrow">界面一览</p>
+        <h2 id="tour-title">动平台之前，先把整个交接过程看清楚。</h2>
+        <p>所有截图都是 v0.5.0 扩展侧栏的真实界面。默认玄夜黑金主题，设置中可切换浅色并持久化。</p>
+      </div>
+      <div class="shot-grid">
+        <figure class="shot">
+          <img src="assets/01-pending-workbench.png" width="1280" height="800" alt="待发布工作台截图：任务队列、已交接的 X 稿件卡片、复制按钮与打开平台入口按钮。" loading="lazy">
+          <figcaption><strong>1 · 待发布工作台</strong>任务队列、状态筛选，以及带复制和平台入口的人工交接卡片。</figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="assets/02-history-records.png" width="1280" height="800" alt="发布记录截图：按平台、状态、关键词与日期筛选，并显示用户记录的回执卡片。" loading="lazy">
+          <figcaption><strong>2 · 发布记录与证据</strong>人工回执明确标注“未远端核验”，归档不会删除原始回执。</figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="assets/03-health-bridge.png" width="1280" height="800" alt="设置页截图：账号与权限、小红书适配健康检查以及本地原生桥状态。" loading="lazy">
+          <figcaption><strong>3 · 适配健康与本地桥</strong>只读页面检查、账号别名排序、恢复前预检摘要与本地桥诊断。</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section id="ai" class="section" aria-labelledby="ai-title">
+    <div class="container two-col">
+      <div>
+        <p class="eyebrow">本地 AI 协作</p>
+        <h2 id="ai-title">让 AI 提提案，把决定权留给人。</h2>
+        <p>Orca、OpenCode 等外部工具可以通过固定的本地宿主 <code>com.kael.social_publish_assistant</code> 提交未确认的任务包，或读取始终脱敏的结果摘要。桥的动作白名单刻意保持很小：<code>ping</code>、<code>capabilities</code>、<code>task.package.propose</code>、<code>task.package.list</code>、<code>result.summary</code>。</p>
+        <p>导入草稿、确认版本、填入、记录回执、恢复备份、处理冲突，都必须在侧栏中由你点击完成。零依赖 MCP 封装只暴露只读或提案工具，不存在能改动任务队列的 MCP 工具。</p>
+        <p>本地 Unix Socket 仅当前系统用户可访问，使用随机令牌与常量时间比较，不开放 TCP 端口；扩展 CSP 保持 <code>connect-src 'none'</code>。</p>
+        <div class="actions">
+          <a class="button" href="https://github.com/KaelZhang321/social-publish-assistant/blob/main/docs/protocol/agent-protocol-v1.md">查看协议文档</a>
+          <a class="button" href="https://github.com/KaelZhang321/social-publish-assistant/blob/main/skills/social-publish-assistant/SKILL.md">查看 Agent Skill</a>
+        </div>
+      </div>
+      <aside class="panel" aria-label="边界摘要">
+        <span class="badge">扩展本体零网络</span>
+        <h3>本地桥不能做什么</h3>
+        <ul>
+          <li>不能提交、发布、删除或重试未知任务。</li>
+          <li>不能读取 Cookie、密码或剪贴板内容。</li>
+          <li>不能请求任意 DOM 或注入页面脚本。</li>
+          <li>不能绕过账号确认或冲突锁。</li>
+          <li>不能通过 MCP 接收图片二进制，带图任务包必须在侧栏导入。</li>
+        </ul>
+        <p class="note" style="margin-top:18px">诊断与结果摘要默认脱敏：不含正文、身份、URL 或图片。</p>
+      </aside>
+    </div>
+  </section>
+
+  <section id="install" class="section section-alt" aria-labelledby="install-title">
+    <div class="container">
+      <div class="section-head">
+        <p class="eyebrow">几分钟完成安装</p>
+        <h2 id="install-title">加载扩展，稿件只留在你的电脑上。</h2>
+        <p>需要 Chrome 116+，不需要账号、服务器或构建步骤。</p>
+      </div>
+      <ol class="steps">
+        <li>
+          <h3>下载 Release</h3>
+          <p>获取 <a href="https://github.com/KaelZhang321/social-publish-assistant/releases/download/v0.5.0/social-publish-assistant-0.5.0.zip">social-publish-assistant-0.5.0.zip</a> 并解压，打开 <code>chrome://extensions</code>，开启开发者模式，点击“加载已解压的扩展程序”。也可以直接克隆仓库后加载 <code>extension/</code> 目录。</p>
+        </li>
+        <li>
+          <h3>新建并确认稿件</h3>
+          <p>打开侧栏，为 X、微博、公众号、Substack 或小红书新建稿件。核对平台、账号与完整内容，然后确认当前版本。</p>
+        </li>
+        <li>
+          <h3>人工交接</h3>
+          <p>X / 微博 / 公众号 / Substack 由你复制已确认文案、手动打开发布页、发布并记录真实回执链接。小红书单图草稿可使用实验性的引导填入并回读结果——它只填编辑器，不会点击“发布”。</p>
+        </li>
+        <li>
+          <h3>按需安装本地桥</h3>
+          <p>运行 <code>python3 scripts/install_native_host.py</code>，重载扩展后在设置页确认“本地桥已连接”，再用 <code>node tools/spa-task.mjs ping</code> 自检。MCP 客户端可启动 <code>node tools/spa-mcp.mjs</code>。</p>
+        </li>
+      </ol>
+      <p class="warning"><strong>边界：</strong>小红书引导填入仍属实验能力，只支持空白标准图文编辑页和单张图片。2026-12-21 已在真实 Chrome 完成单图上传、标题正文填入与表单回读；真实暂存、手动发布及远端全文核对仍由用户完成。本项目不提供刷量、反检测或批量群发能力。</p>
+    </div>
+  </section>
+
+  <section aria-labelledby="limits-title">
+    <div class="container">
+      <div class="section-head">
+        <p class="eyebrow">验证与已知边界</p>
+        <h2 id="limits-title">哪些已经测过，哪些没有打包票。</h2>
+        <p>项目提供可复现的检查，而不是空泛承诺。以下内容对应 v0.5.0 Release。</p>
+      </div>
+      <div class="quote-grid">
+        <article class="quote-card">
+          <h3>自动化检查</h3>
+          <p>71 项 Node 回归测试通过，语法、权限、CSP 与版本检查通过。Chrome for Testing 148 通过隔离 MV3 浏览器 smoke 与原生桥端到端 smoke（含 MCP stdio）。浏览器测试期间阻断全部 HTTPS。</p>
+        </article>
+        <article class="quote-card">
+          <h3>真机验证</h3>
+          <p>2026-12-21 在真实 Chrome 的小红书创作中心完成单图上传、标题正文填入与表单回读，未点击发布。</p>
+        </article>
+        <article class="quote-card">
+          <h3>仍需人工操作</h3>
+          <p>平台暂存/发布、管理页精确 ID 核对、远端全文核对与公开可见性仍需用户操作。人工回执会明确标注“用户记录，未远端核验”。</p>
+        </article>
+        <article class="quote-card">
+          <h3>Chrome Web Store</h3>
+          <p>商店文案、截图、隐私政策与权限说明已准备在仓库中。提交与最终审核由用户操作，以 Google 实际规则为准。</p>
+        </article>
+      </div>
+      <div class="actions">
+        <a class="button" href="https://github.com/KaelZhang321/social-publish-assistant/blob/main/README.md">完整说明文档</a>
+        <a class="button" href="https://github.com/KaelZhang321/social-publish-assistant/blob/main/docs/TEST-RESULTS.md">测试证据</a>
+        <a class="button" href="https://github.com/KaelZhang321/social-publish-assistant/releases/tag/v0.5.0">Release 说明</a>
+      </div>
+    </div>
+  </section>
+</main>
+<footer class="site-footer">
+  <div class="container footer-inner">
+    <div>
+      <strong>社媒发布助手</strong> · 原创作品，MIT 许可。平台名称与商标归各自所有者，本项目与平台无关联。
+    </div>
+    <div class="footer-links">
+      <a href="privacy-zh.html">隐私政策</a>
+      <a href="index.html" lang="en">English</a>
+      <a href="https://github.com/KaelZhang321/social-publish-assistant/releases">Releases</a>
+      <a href="https://github.com/KaelZhang321/social-publish-assistant/issues">问题反馈</a>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

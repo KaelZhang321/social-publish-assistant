@@ -4,6 +4,22 @@ Chrome MV3 中文侧栏，无 npm 依赖。四入口：待发布、新建稿件�
 
 v0.5.0 完成 v0.4 PRD 遗留的 P1 项，并重做视觉与协作接口：默认 **玄夜黑金** 深色工作台（可切换浅色并持久化）；新增适配健康只读检查、统一错误码表、回执输入即时预检、恢复前预检摘要、归档摘要 JSON/CSV 导出、冲突审计包、账号别名排序/删除、只读/提案型 MCP stdio 封装，以及 Chrome Web Store 上架材料。2026-12-21 在真实 Chrome 的小红书创作中心完成单图上传、标题正文填入与表单回读（未点击发布）；真机暴露的懒加载、上传后控件消失/重复、ProseMirror 写入和未知任务归档解锁问题已修复。设计见 [v0.4 PRD](docs/prd/iteration-v0.4.md) 与 [v0.5 PRD](docs/prd/iteration-v0.5.md)，协议见 [agent-protocol-v1](docs/protocol/agent-protocol-v1.md)，证据见 [测试记录](docs/TEST-RESULTS.md)。
 
+## 界面截图
+
+在线介绍页（英文默认，可切换中文）：[English](https://kaelzhang321.github.io/social-publish-assistant/) · [中文](https://kaelzhang321.github.io/social-publish-assistant/zh.html)
+
+<table>
+<tr>
+<td><img src="store/screenshots/01-pending-workbench.png" alt="待发布工作台：玄夜黑金界面、任务队列与人工交接卡片" width="100%"></td>
+</tr>
+<tr>
+<td width="50%"><img src="store/screenshots/02-history-records.png" alt="发布记录：人工回执、筛选与证据状态" width="100%"></td>
+<td width="50%"><img src="store/screenshots/03-health-bridge.png" alt="设置：适配健康只读检查与本地桥" width="100%"></td>
+</tr>
+</table>
+
+> 以上为 v0.5.0 扩展侧栏真实界面合成图（1280×800）；不包含任何真实账号或密钥。
+
 ## 能力与证据
 
 | 平台 | v0.5.0 能力 | 实测范围 / 状态 |
@@ -117,7 +133,7 @@ TMPDIR=/your/scratch CHROME_BIN='/path/to/chrome-for-testing' python3 scripts/v0
 TMPDIR=/your/scratch CHROME_BIN='/path/to/chrome-for-testing' python3 scripts/native_bridge_smoke.py
 ```
 
-Node 18+、Python3；smoke 另需 Python Playwright。v0.5.0 通过 Node 回归（70 项）、`npm run check`、v0.3 两套浏览器 smoke、v0.4 浏览器 smoke、v0.5 浏览器 smoke、原生桥端到端 smoke（含 MCP stdio）；无真实平台服务器访问或真实发帖。XHS smoke 仅在 scratch 副本预授予原单域 optional host，JS 原样；原生授权弹窗、桌面工具栏侧栏、真实平台兼容性仍须用户验收。
+Node 18+、Python3；smoke 另需 Python Playwright。v0.5.0 通过 Node 回归（71 项）、`npm run check`、v0.3 两套浏览器 smoke、v0.4 浏览器 smoke、v0.5 浏览器 smoke、原生桥端到端 smoke（含 MCP stdio）。2026-12-21 在真实 Chrome 的小红书创作中心完成单图上传、标题正文填入与表单回读（未点击发布）；X 真实人工交接测试进行中。XHS smoke 仅在 scratch 副本预授予原单域 optional host，JS 原样；原生授权弹窗与桌面工具栏侧栏仍须用户验收。
 
 ## 尚未实现（诚实边界）
 
